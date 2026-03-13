@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Pre-commit hook now runs `npm run build` (backend Prisma generate + frontend Vite build) instead of lint-staged. Ensures commits do not introduce build errors.
+
 ### Added
 
 - Root-level `docker-compose.yml` for full-stack deployment (PostgreSQL, backend, frontend).

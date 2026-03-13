@@ -5,6 +5,7 @@
   "main": "src/app.js",
   "type": "module",
   "scripts": {
+    "build": "npx prisma generate",
     "start": "npx prisma migrate deploy && node src/app.js",
     "dev": "nodemon src/app.js",
     "test": "vitest run",
