@@ -1,8 +1,12 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-const ProtectedRoute = ({ children, adminOnly = false }) => {
-  const { user, loading, isAdmin } = useAuth();
+/**
+ * requiredPermission: e.g. "meters" (read) or "meters.write" (write). If user lacks it, redirect to home.
+ * adminOnly: shorthand for users write (legacy). Redirect to home if no permission.
+ */
+const ProtectedRoute = ({ children, adminOnly = false, requiredPermission }) => {
+  const { user, loading, canRead, canWrite } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -17,8 +21,17 @@ const ProtectedRoute = ({ children, adminOnly = false }) => {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (adminOnly && !isAdmin) {
-    return <Navigate to="/" replace />;
+  const needWrite = requiredPermission?.endsWith('.write');
+  const functionKey = needWrite ? requiredPermission.replace(/\.write$/, '') : requiredPermission;
+
+  if (adminOnly) {
+    if (!canWrite('users')) return <Navigate to="/" replace />;
+    return children;
+  }
+
+  if (functionKey) {
+    const hasAccess = needWrite ? canWrite(functionKey) : canRead(functionKey);
+    if (!hasAccess) return <Navigate to="/" replace />;
   }
 
   return children;

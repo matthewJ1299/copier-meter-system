@@ -13,21 +13,42 @@ export class UserRepository extends BaseRepository {
     return this.findOne({ email });
   }
 
+  async findByEmailWithRole(email) {
+    return this.prisma.user.findFirst({
+      where: { email },
+      include: { appRole: { select: { id: true, name: true, permissions: true } } },
+    });
+  }
+
+  async findByIdWithRole(id) {
+    return this.prisma.user.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        roleId: true,
+        branch: true,
+        createdAt: true,
+        appRole: { select: { id: true, name: true, permissions: true } },
+      },
+    });
+  }
+
   async findAll(options = {}) {
-    return this.findMany(
-      {},
-      {
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          role: true,
-          branch: true,
-          createdAt: true,
-        },
-        orderBy: { name: 'asc' },
-        ...options,
-      }
-    );
+    return this.prisma.user.findMany({
+      where: {},
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        roleId: true,
+        branch: true,
+        createdAt: true,
+        appRole: { select: { id: true, name: true } },
+      },
+      orderBy: { name: 'asc' },
+      ...options,
+    });
   }
 }

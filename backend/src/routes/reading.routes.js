@@ -10,25 +10,22 @@ import {
   unlockMonth,
 } from '../controllers/reading.controller.js';
 import { importReadings } from '../controllers/import.controller.js';
-import { authenticate, requireAdmin } from '../middleware/auth.js';
-import { requireMeterReadingAccess } from '../middleware/permissions.js';
+import { authenticate, requirePermission } from '../middleware/auth.js';
 import { validate, validateQuery } from '../middleware/validate.js';
 import { submitReadingsSchema, readingsQuerySchema, exportQuerySchema, importReadingsSchema } from '../schemas/reading.schema.js';
 
 const router = Router();
 
-// All reading routes require authentication and meter reading access
 router.use(authenticate);
-router.use(requireMeterReadingAccess);
 
-router.get('/', validateQuery(readingsQuerySchema), getReadings);
-router.post('/', validate(submitReadingsSchema), submitReadings);
-router.post('/import', requireAdmin, validate(importReadingsSchema), importReadings);
-router.get('/export', validateQuery(exportQuerySchema), exportReadings);
-router.get('/split-by-branch', validateQuery(readingsQuerySchema), getReadingsSplitByBranch);
-router.get('/export/split-by-branch', validateQuery(exportQuerySchema), exportReadingsSplitByBranch);
-router.get('/history/:machineId', getReadingHistory);
-router.delete('/machine/:machineId', requireAdmin, deleteReading);
-router.post('/unlock', requireAdmin, unlockMonth);
+router.get('/', requirePermission('meters', 'read'), validateQuery(readingsQuerySchema), getReadings);
+router.post('/', requirePermission('meters', 'write'), validate(submitReadingsSchema), submitReadings);
+router.post('/import', requirePermission('meters', 'write'), validate(importReadingsSchema), importReadings);
+router.get('/export', requirePermission('meters', 'read'), validateQuery(exportQuerySchema), exportReadings);
+router.get('/split-by-branch', requirePermission('meters', 'read'), validateQuery(readingsQuerySchema), getReadingsSplitByBranch);
+router.get('/export/split-by-branch', requirePermission('meters', 'read'), validateQuery(exportQuerySchema), exportReadingsSplitByBranch);
+router.get('/history/:machineId', requirePermission('meters', 'read'), getReadingHistory);
+router.delete('/machine/:machineId', requirePermission('meters', 'write'), deleteReading);
+router.post('/unlock', requirePermission('meters', 'write'), unlockMonth);
 
 export default router;

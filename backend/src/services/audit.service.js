@@ -1,4 +1,4 @@
-import prisma from '../config/database.js';
+import prisma from '../core/config/database.js';
 
 /**
  * Audit Service - Logs user actions for transaction history

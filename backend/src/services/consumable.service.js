@@ -1,4 +1,4 @@
-import prisma from '../config/database.js';
+import prisma from '../core/config/database.js';
 import { repositories } from '../repositories/index.js';
 import { NotFoundError, ValidationError } from '../utils/errors.js';
 import { calcGeneralPart, calcTonerPart } from '../utils/consumableCalc.js';

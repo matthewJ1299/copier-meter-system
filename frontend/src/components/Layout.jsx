@@ -4,6 +4,7 @@ import {
   LayoutDashboard, 
   Printer, 
   Users, 
+  KeyRound,
   LogOut,
   Menu,
   X,
@@ -23,10 +24,8 @@ import clsx from 'clsx';
 import logo from '../assets/logo.png';
 
 const Layout = ({ children }) => {
-  const { user, logout, isAdmin, isMeterUser, isCapturer, selectedBranch, updateSelectedBranch, effectiveBranch } = useAuth();
+  const { user, logout, canRead, isAdmin, selectedBranch, updateSelectedBranch, effectiveBranch, canSwitchBranches } = useAuth();
   const navigate = useNavigate();
-  // Show branch selector for admins or meter users/capturers with no branch assigned (can switch branches)
-  const canSwitchBranches = isAdmin || ((isMeterUser || isCapturer) && !user?.branch);
   const location = useLocation();
   const showBackButton = location.pathname !== '/';
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -41,62 +40,50 @@ const Layout = ({ children }) => {
     });
   };
 
-  // Auto-expand section when current route is within it (e.g. direct nav or refresh)
-  useEffect(() => {
-    let sectionToExpand = null;
-    navigation.forEach((item) => {
-      item.children?.forEach((child) => {
-        if (child.children?.some((gc) => location.pathname === gc.href || (gc.href !== '/' && location.pathname.startsWith(gc.href)))) {
-          sectionToExpand = child.name;
-        }
-      });
+  const copierChildren = [];
+  if (canRead('customers')) copierChildren.push({ name: 'Customers', href: '/customers', icon: Building2 });
+  if (canRead('meters')) {
+    copierChildren.push({
+      name: 'Meter Readings',
+      href: '/meter-readings',
+      icon: LayoutDashboard,
+      activePaths: ['/capture', '/history', '/import-readings'],
+      children: [
+        { name: 'Monthly Capture', href: '/capture', icon: LayoutDashboard },
+        { name: 'History', href: '/history', icon: ScrollText },
+      ],
     });
+  }
+  if (canRead('copiers')) copierChildren.push({ name: 'Machines', href: '/machines', icon: Printer });
+  if (canRead('consumables')) {
+    copierChildren.push({ name: 'Consumable Orders', href: '/consumables/orders', icon: Package, activePaths: ['/consumables'] });
+    copierChildren.push({ name: 'Consumable Summary', href: '/consumables/summary', icon: Package, activePaths: ['/consumables/summary'] });
+  }
+
+  const adminChildren = [];
+  if (canRead('machine_config')) adminChildren.push({ name: 'Machine Configuration', href: '/admin/machine-configuration', icon: Cog });
+  if (canRead('consumables_config')) adminChildren.push({ name: 'Parts & Pricing', href: '/admin/parts-pricing', icon: Package });
+  if (canRead('users')) {
+    adminChildren.push({ name: 'Users', href: '/users', icon: Users });
+    adminChildren.push({ name: 'Roles', href: '/roles', icon: KeyRound });
+  }
+  if (canRead('audit')) adminChildren.push({ name: 'Transaction History', href: '/transaction-history', icon: ScrollText });
+
+  const navigation = [
+    { name: 'Home', href: '/', icon: Home },
+    ...(copierChildren.length > 0 ? [{ name: 'Copier Service', href: '/copier-service', icon: Printer, children: copierChildren }] : []),
+    ...(adminChildren.length > 0 ? [{ name: 'Admin Tools', href: '/admin', icon: Wrench, children: adminChildren }] : []),
+  ];
+
+  useEffect(() => {
+    const path = location.pathname;
+    let sectionToExpand = null;
+    if (path.startsWith('/customers') || path.startsWith('/meter-readings') || path.startsWith('/capture') || path.startsWith('/history') || path.startsWith('/machines') || path.startsWith('/consumables')) sectionToExpand = 'Copier Service';
+    if (path.startsWith('/admin') || path.startsWith('/users') || path.startsWith('/transaction-history')) sectionToExpand = 'Admin Tools';
     if (sectionToExpand) {
       setExpandedSections((prev) => new Set(prev).add(sectionToExpand));
     }
   }, [location.pathname]);
-
-  const navigation = isCapturer
-    ? [
-        { name: 'Home', href: '/', icon: Home },
-        { 
-          name: 'Meter Readings', 
-          href: '/meter-readings', 
-          icon: LayoutDashboard,
-          children: [
-            { name: 'Monthly Capture', href: '/capture', icon: LayoutDashboard },
-            { name: 'History', href: '/history', icon: ScrollText },
-          ]
-        },
-      ]
-    : [
-    { name: 'Home', href: '/', icon: Home },
-    { 
-      name: 'Copier Service', 
-      href: '/copier-service', 
-      icon: Printer,
-      children: [
-        { name: 'Customers', href: '/customers', icon: Building2 },
-        { name: 'Meter Readings', href: '/meter-readings', icon: LayoutDashboard, activePaths: ['/capture', '/history', '/import-readings'] },
-        { name: 'Machines', href: '/machines', icon: Printer },
-        { name: 'Consumable Orders', href: '/consumables/orders', icon: Package, activePaths: ['/consumables'] },
-        { name: 'Consumable Summary', href: '/consumables/summary', icon: Package, activePaths: ['/consumables/summary'] },
-      ]
-    },
-    ...(isAdmin ? [
-      { 
-        name: 'Admin Tools', 
-        href: '/admin', 
-        icon: Wrench,
-        children: [
-          { name: 'Machine Configuration', href: '/admin/machine-configuration', icon: Cog },
-          { name: 'Parts & Pricing', href: '/admin/parts-pricing', icon: Package },
-          { name: 'Users', href: '/users', icon: Users },
-          { name: 'Transaction History', href: '/transaction-history', icon: ScrollText },
-        ]
-      },
-    ] : []),
-  ];
 
   const isActive = (href) => {
     if (href === '/') return location.pathname === '/';
@@ -254,7 +241,7 @@ const Layout = ({ children }) => {
             <div>
               <p className="text-sm font-medium text-white">{user?.name}</p>
               <div className="flex items-center gap-2">
-                <p className="text-xs text-gray-400">{user?.role}</p>
+                <p className="text-xs text-gray-400">{user?.roleName ?? user?.role}</p>
                 {effectiveBranch && (
                   <>
                     <span className="text-xs text-gray-500">•</span>

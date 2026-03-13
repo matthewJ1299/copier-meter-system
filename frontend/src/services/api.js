@@ -3,8 +3,8 @@ import axios from 'axios';
 // In production, set VITE_API_URL to your backend URL (e.g. https://your-app.railway.app)
 // In development, uses /api which is proxied to localhost:3001
 const baseURL = import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api`
-  : '/api';
+  ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api/v1`
+  : '/api/v1';
 
 const api = axios.create({
   baseURL,
@@ -51,6 +51,15 @@ export const usersApi = {
   create: (data) => api.post('/users', data).then(res => res.data),
   update: (id, data) => api.put(`/users/${id}`, data).then(res => res.data),
   delete: (id) => api.delete(`/users/${id}`).then(res => res.data),
+};
+
+// Roles API (permission matrix)
+export const rolesApi = {
+  getAll: () => api.get('/roles').then(res => res.data),
+  getOne: (id) => api.get(`/roles/${id}`).then(res => res.data),
+  create: (data) => api.post('/roles', data).then(res => res.data),
+  update: (id, data) => api.put(`/roles/${id}`, data).then(res => res.data),
+  delete: (id) => api.delete(`/roles/${id}`).then(res => res.data),
 };
 
 // Machines API

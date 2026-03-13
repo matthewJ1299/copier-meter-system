@@ -1,25 +1,25 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { useAuth } from './context/AuthContext';
-import ProtectedRoute from './components/ProtectedRoute';
-import CapturerRestrict from './components/CapturerRestrict';
-import Layout from './components/Layout';
-import Login from './pages/Login';
-import HomeDashboard from './pages/HomeDashboard';
-import Dashboard from './pages/Dashboard';
-import Capture from './pages/Capture';
-import History from './pages/History';
-import Machines from './pages/Machines';
-import Users from './pages/Users';
-import ImportReadings from './pages/ImportReadings';
-import TransactionHistory from './pages/TransactionHistory';
-import ConsumablesSummary from './pages/ConsumablesSummary';
-import ConsumableMachineDetail from './pages/ConsumableMachineDetail';
-import MachineConfiguration from './pages/MachineConfiguration';
-import PartsPricing from './pages/PartsPricing';
-import Customers from './pages/Customers';
-import CustomerDetail from './pages/CustomerDetail';
-import ConsumableOrders from './pages/ConsumableOrders';
-import CopierServiceDashboard from './pages/CopierServiceDashboard';
+import { useAuth } from './core/context/AuthContext';
+import ProtectedRoute from './core/components/ProtectedRoute';
+import Layout from './core/components/Layout';
+import Login from './modules/auth/pages/Login';
+import HomeDashboard from './modules/dashboard/pages/HomeDashboard';
+import Dashboard from './modules/meter-readings/pages/Dashboard';
+import Capture from './modules/meter-readings/pages/Capture';
+import History from './modules/meter-readings/pages/History';
+import Machines from './modules/machines/pages/Machines';
+import Users from './modules/users/pages/Users';
+import ImportReadings from './modules/meter-readings/pages/ImportReadings';
+import TransactionHistory from './modules/audit/pages/TransactionHistory';
+import ConsumablesSummary from './modules/consumables/pages/ConsumablesSummary';
+import ConsumableMachineDetail from './modules/consumables/pages/ConsumableMachineDetail';
+import MachineConfiguration from './modules/machines/pages/MachineConfiguration';
+import PartsPricing from './modules/consumables/pages/PartsPricing';
+import Customers from './modules/customers/pages/Customers';
+import CustomerDetail from './modules/customers/pages/CustomerDetail';
+import ConsumableOrders from './modules/consumables/pages/ConsumableOrders';
+import CopierServiceDashboard from './modules/customers/pages/CopierServiceDashboard';
+import Roles from './modules/users/pages/Roles';
 
 function App() {
   const { user, loading } = useAuth();
@@ -48,11 +48,10 @@ function App() {
         }
       />
 
-      {/* Meter Readings Module Routes */}
       <Route
         path="/meter-readings"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredPermission="meters">
             <Layout>
               <Dashboard />
             </Layout>
@@ -62,7 +61,7 @@ function App() {
       <Route
         path="/capture"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredPermission="meters">
             <Layout>
               <Capture />
             </Layout>
@@ -72,7 +71,7 @@ function App() {
       <Route
         path="/history"
         element={
-          <ProtectedRoute>
+          <ProtectedRoute requiredPermission="meters">
             <Layout>
               <History />
             </Layout>
@@ -82,31 +81,23 @@ function App() {
       <Route
         path="/machines"
         element={
-          <ProtectedRoute>
-            <CapturerRestrict>
-              <Layout>
-                <Machines />
-              </Layout>
-            </CapturerRestrict>
+          <ProtectedRoute requiredPermission="copiers">
+            <Layout>
+              <Machines />
+            </Layout>
           </ProtectedRoute>
         }
       />
-
-      {/* Copier Service Dashboard */}
       <Route
         path="/copier-service"
         element={
-          <ProtectedRoute>
-            <CapturerRestrict>
-              <Layout>
-                <CopierServiceDashboard />
-              </Layout>
-            </CapturerRestrict>
+          <ProtectedRoute requiredPermission="customers">
+            <Layout>
+              <CopierServiceDashboard />
+            </Layout>
           </ProtectedRoute>
         }
       />
-
-      {/* Consumables Module Routes */}
       <Route
         path="/consumables"
         element={<Navigate to="/consumables/orders" replace />}
@@ -114,36 +105,30 @@ function App() {
       <Route
         path="/consumables/orders"
         element={
-          <ProtectedRoute>
-            <CapturerRestrict>
-              <Layout>
-                <ConsumableOrders />
-              </Layout>
-            </CapturerRestrict>
+          <ProtectedRoute requiredPermission="consumables">
+            <Layout>
+              <ConsumableOrders />
+            </Layout>
           </ProtectedRoute>
         }
       />
       <Route
         path="/consumables/summary"
         element={
-          <ProtectedRoute>
-            <CapturerRestrict>
-              <Layout>
-                <ConsumablesSummary />
-              </Layout>
-            </CapturerRestrict>
+          <ProtectedRoute requiredPermission="consumables">
+            <Layout>
+              <ConsumablesSummary />
+            </Layout>
           </ProtectedRoute>
         }
       />
       <Route
         path="/consumables/machines/:machineId"
         element={
-          <ProtectedRoute>
-            <CapturerRestrict>
-              <Layout>
-                <ConsumableMachineDetail />
-              </Layout>
-            </CapturerRestrict>
+          <ProtectedRoute requiredPermission="consumables">
+            <Layout>
+              <ConsumableMachineDetail />
+            </Layout>
           </ProtectedRoute>
         }
       />
@@ -151,12 +136,10 @@ function App() {
         path="/consumables/model-parts"
         element={<Navigate to="/admin/machine-configuration" replace />}
       />
-
-      {/* Admin Tools */}
       <Route
         path="/admin"
         element={
-          <ProtectedRoute adminOnly>
+          <ProtectedRoute requiredPermission="machine_config">
             <Layout>
               <MachineConfiguration />
             </Layout>
@@ -166,7 +149,7 @@ function App() {
       <Route
         path="/admin/parts-pricing"
         element={
-          <ProtectedRoute adminOnly>
+          <ProtectedRoute requiredPermission="consumables_config">
             <Layout>
               <PartsPricing />
             </Layout>
@@ -176,19 +159,17 @@ function App() {
       <Route
         path="/admin/machine-configuration"
         element={
-          <ProtectedRoute adminOnly>
+          <ProtectedRoute requiredPermission="machine_config">
             <Layout>
               <MachineConfiguration />
             </Layout>
           </ProtectedRoute>
         }
       />
-
-      {/* Admin Routes */}
       <Route
         path="/import-readings"
         element={
-          <ProtectedRoute adminOnly>
+          <ProtectedRoute requiredPermission="meters.write">
             <Layout>
               <ImportReadings />
             </Layout>
@@ -198,31 +179,27 @@ function App() {
       <Route
         path="/customers"
         element={
-          <ProtectedRoute>
-            <CapturerRestrict>
-              <Layout>
-                <Customers />
-              </Layout>
-            </CapturerRestrict>
+          <ProtectedRoute requiredPermission="customers">
+            <Layout>
+              <Customers />
+            </Layout>
           </ProtectedRoute>
         }
       />
       <Route
         path="/customers/:customerId"
         element={
-          <ProtectedRoute>
-            <CapturerRestrict>
-              <Layout>
-                <CustomerDetail />
-              </Layout>
-            </CapturerRestrict>
+          <ProtectedRoute requiredPermission="customers">
+            <Layout>
+              <CustomerDetail />
+            </Layout>
           </ProtectedRoute>
         }
       />
       <Route
         path="/users"
         element={
-          <ProtectedRoute adminOnly>
+          <ProtectedRoute requiredPermission="users">
             <Layout>
               <Users />
             </Layout>
@@ -230,9 +207,19 @@ function App() {
         }
       />
       <Route
+        path="/roles"
+        element={
+          <ProtectedRoute requiredPermission="users">
+            <Layout>
+              <Roles />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/transaction-history"
         element={
-          <ProtectedRoute adminOnly>
+          <ProtectedRoute requiredPermission="audit">
             <Layout>
               <TransactionHistory />
             </Layout>

@@ -1,5 +1,5 @@
 import { BaseRepository } from './base.repository.js';
-import prisma from '../config/database.js';
+import prisma from '../core/config/database.js';
 import { Branch as BranchEnum } from '@prisma/client';
 
 /**

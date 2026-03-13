@@ -10,18 +10,20 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-enum Role {
-  admin
-  user
-  management
-  meter_user
-  sales_agent
-  capturer
-}
-
 enum Branch {
   JHB
   CT
+}
+
+model AppRole {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  permissions Json
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  users       User[]
+
+  @@map("roles")
 }
 
 model User {
@@ -29,10 +31,11 @@ model User {
   email        String    @unique
   passwordHash String    @map("password_hash")
   name         String
-  role         Role      @default(meter_user)
+  roleId       String    @map("role_id")
   branch       Branch?
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
+  appRole      AppRole   @relation(fields: [roleId], references: [id], onDelete: Restrict)
   readings        Reading[]
   submissions     Submission[]
   auditLogs       AuditLog[]
@@ -252,4 +255,12 @@ model PartReplacement {
   @@index([orderDate])
   @@index([branch])
   @@map("part_replacements")
+}
+
+model DataMigration {
+  id         String   @id @default(uuid())
+  name       String   @unique
+  appliedAt  DateTime @default(now()) @map("applied_at")
+
+  @@map("data_migrations")
 }

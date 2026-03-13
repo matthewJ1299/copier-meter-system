@@ -1,67 +1,61 @@
 /**
- * Permission utilities
- * Helper functions for checking user roles and permissions
+ * Permission resolution and checks.
+ * Uses roleId + AppRole.permissions only (legacy Role enum removed).
  */
 
-/**
- * Check if user has admin privileges
- * @param {string} role - User role
- * @returns {boolean}
- */
-export const hasAdminAccess = (role) => {
-  return role === 'admin';
-};
+/** Admin role name can switch branches and bypass branch restrictions. */
+export function hasAdminAccess(user) {
+  if (!user) return false;
+  const roleName = user.appRole?.name;
+  return roleName === 'admin';
+}
 
 /**
- * Check if user is a meter user
- * @param {string} role - User role
- * @returns {boolean}
+ * Resolve permissions for a user.
+ * @param {Object} user - User with roleId and appRole
+ * @returns {Object} permissions map e.g. { meters: { read: true, write: true }, ... }
  */
-export const isMeterUser = (role) => {
-  return role === 'meter_user';
-};
+export function resolvePermissions(user) {
+  if (!user || !user.appRole || !user.appRole.permissions) return {};
+  const perms = user.appRole.permissions;
+  if (typeof perms === 'object' && perms !== null) return perms;
+  return {};
+}
 
 /**
- * Check if user is a capturer (capture-only, no customers/consumables)
- * @param {string} role - User role
- * @returns {boolean}
+ * Check if resolved permissions grant read for a function.
+ * @param {Object} permissions - From resolvePermissions()
+ * @param {string} functionKey - e.g. 'meters', 'customers'
  */
-export const isCapturer = (role) => {
-  return role === 'capturer';
-};
+export function canRead(permissions, functionKey) {
+  if (!permissions || !functionKey) return false;
+  const fn = permissions[functionKey];
+  if (!fn) return false;
+  return fn.read === true;
+}
 
 /**
- * Check if user can access meter readings module (capture, history, machines list)
- * @param {string} role - User role
- * @returns {boolean}
+ * Check if resolved permissions grant write for a function (write implies read).
+ * @param {Object} permissions - From resolvePermissions()
+ * @param {string} functionKey - e.g. 'meters', 'customers'
  */
-export const canAccessMeterReadings = (role) => {
-  return hasAdminAccess(role) || isMeterUser(role) || isCapturer(role);
-};
+export function canWrite(permissions, functionKey) {
+  if (!permissions || !functionKey) return false;
+  const fn = permissions[functionKey];
+  if (!fn) return false;
+  return fn.write === true;
+}
 
 /**
- * Check if user can access customers module
- * @param {string} role - User role
- * @returns {boolean}
+ * Check if user has read access for function (convenience).
  */
-export const canAccessCustomers = (role) => {
-  return hasAdminAccess(role) || isMeterUser(role);
-};
+export function userCanRead(user, functionKey) {
+  return canRead(resolvePermissions(user), functionKey);
+}
 
 /**
- * Check if user can access consumables module
- * @param {string} role - User role
- * @returns {boolean}
+ * Check if user has write access for function (convenience).
  */
-export const canAccessConsumables = (role) => {
-  return hasAdminAccess(role) || isMeterUser(role);
-};
-
-/**
- * Check if user can manage machines (create/edit/delete)
- * @param {string} role - User role
- * @returns {boolean}
- */
-export const canManageMachines = (role) => {
-  return hasAdminAccess(role) || isMeterUser(role);
-};
+export function userCanWrite(user, functionKey) {
+  return canWrite(resolvePermissions(user), functionKey);
+}

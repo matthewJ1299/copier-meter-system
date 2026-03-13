@@ -1,4 +1,4 @@
-import prisma from '../config/database.js';
+import prisma from '../core/config/database.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
 import { NotFoundError, ConflictError, ValidationError } from '../utils/errors.js';
 

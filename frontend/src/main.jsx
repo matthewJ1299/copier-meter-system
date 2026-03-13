@@ -3,10 +3,25 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'react-hot-toast';
+import * as Sentry from '@sentry/react';
 import App from './App';
 import { AuthProvider } from './context/AuthContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import './index.css';
+
+const sentryDsn = import.meta.env.VITE_SENTRY_DSN;
+if (sentryDsn && typeof sentryDsn === 'string' && sentryDsn.trim() !== '') {
+  Sentry.init({
+    dsn: sentryDsn.trim(),
+    environment: import.meta.env.MODE,
+    integrations: [
+      Sentry.reactRouterV6BrowserTracingIntegration({
+        useEffect: React.useEffect,
+      }),
+    ],
+    tracesSampleRate: 0.1,
+  });
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {

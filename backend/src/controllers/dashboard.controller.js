@@ -1,5 +1,5 @@
 import { asyncHandler } from '../middleware/errorHandler.js';
-import { getAccessibleModules, getModulesByCategory } from '../config/modules.js';
+import { getAccessibleModules, getModulesByCategory } from '../core/config/modules.js';
 
 /**
  * Dashboard Controller - Main landing page after login
@@ -11,7 +11,7 @@ import { getAccessibleModules, getModulesByCategory } from '../config/modules.js
 export class DashboardController {
   getDashboard = asyncHandler(async (req, res) => {
     const user = req.user;
-    const userRole = user.role;
+    const userRole = user.appRole?.name ?? null;
     
     // Get modules accessible to this user
     const accessibleModules = getAccessibleModules(userRole);

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authApi } from '../services/api';
+import { canRead as permCanRead, canWrite as permCanWrite } from '../constants/permissions.js';
 
 const AuthContext = createContext(null);
 
@@ -14,35 +15,60 @@ export const useAuth = () => {
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  const [permissions, setPermissions] = useState(null);
   const [loading, setLoading] = useState(true);
   const [selectedBranch, setSelectedBranch] = useState(null);
   const navigate = useNavigate();
 
+  const fetchAuth = async () => {
+    const token = localStorage.getItem('token');
+    const storedUser = localStorage.getItem('user');
+    const storedPermissions = localStorage.getItem('permissions');
+
+    if (!token || !storedUser) return null;
+    try {
+      const response = await authApi.getMe();
+      const userData = response.data.user;
+      const perms = response.data.permissions ?? (storedPermissions ? JSON.parse(storedPermissions) : null);
+      setUser(userData);
+      setPermissions(perms);
+      if (perms) localStorage.setItem('permissions', JSON.stringify(perms));
+      if (permCanWrite(perms, 'users') || (permCanRead(perms, 'meters') && !userData.branch)) {
+        const storedBranch = localStorage.getItem('selectedBranch');
+        setSelectedBranch(storedBranch || userData.branch || 'JHB');
+      }
+      return perms;
+    } catch (error) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+      localStorage.removeItem('permissions');
+      return null;
+    }
+  };
+
   useEffect(() => {
+    let cancelled = false;
     const initAuth = async () => {
       const token = localStorage.getItem('token');
       const storedUser = localStorage.getItem('user');
-      
+
       if (token && storedUser) {
-        try {
-          const response = await authApi.getMe();
-          const userData = response.data.user;
-          setUser(userData);
-          // Initialize selectedBranch for admins or meter users with no branch assigned
-          // (both can switch between branches)
-          if (userData.role === 'admin' || ((userData.role === 'meter_user' || userData.role === 'capturer') && !userData.branch)) {
-            const storedBranch = localStorage.getItem('selectedBranch');
-            setSelectedBranch(storedBranch || userData.branch || 'JHB');
-          }
-        } catch (error) {
-          localStorage.removeItem('token');
-          localStorage.removeItem('user');
-        }
+        await fetchAuth();
       }
-      setLoading(false);
+      if (!cancelled) setLoading(false);
     };
 
     initAuth();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Refetch permissions when window gains focus so role changes take effect without re-login
+  useEffect(() => {
+    const onFocus = () => {
+      if (localStorage.getItem('token')) fetchAuth();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   }, []);
 
   const login = async (email, password) => {
@@ -51,47 +77,43 @@ export const AuthProvider = ({ children }) => {
     if (!data?.token || !data?.user) {
       throw new Error('Invalid response from server. Check that the backend is running and CORS is configured.');
     }
-    const { token, user } = data;
-    
+    const { token, user: userData, permissions: perms } = data;
+
     localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(user));
-    setUser(user);
-    
-    // Initialize selectedBranch for admins or meter users with no branch assigned
-    // (both can switch between branches)
-    if (user.role === 'admin' || ((user.role === 'meter_user' || user.role === 'capturer') && !user.branch)) {
+    localStorage.setItem('user', JSON.stringify(userData));
+    if (perms) localStorage.setItem('permissions', JSON.stringify(perms));
+    setUser(userData);
+    setPermissions(perms || null);
+
+    if (permCanWrite(perms, 'users') || (permCanRead(perms, 'meters') && !userData.branch)) {
       const storedBranch = localStorage.getItem('selectedBranch');
-      setSelectedBranch(storedBranch || user.branch || 'JHB');
+      setSelectedBranch(storedBranch || userData.branch || 'JHB');
     }
-    
-    return user;
+
+    return userData;
   };
 
   const logout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
+    localStorage.removeItem('permissions');
     localStorage.removeItem('selectedBranch');
     setUser(null);
+    setPermissions(null);
     setSelectedBranch(null);
     navigate('/login');
   };
 
-  // Only admins have full access
-  const isAdmin = user?.role === 'admin';
-  
-  // Check if user is a meter user
-  const isMeterUser = user?.role === 'meter_user';
-  // Check if user is a capturer (capture-only)
-  const isCapturer = user?.role === 'capturer';
-  
-  // Get the effective branch: 
-  // - For admins: use selectedBranch (can switch)
-  // - For meter users with no branch assigned: use selectedBranch (can switch)
-  // - For meter users with branch assigned: use their assigned branch (cannot switch)
-  const canSwitchBranches = isAdmin || ((isMeterUser || isCapturer) && !user?.branch);
+  const canRead = (functionKey) => permCanRead(permissions, functionKey);
+  const canWrite = (functionKey) => permCanWrite(permissions, functionKey);
+
+  const isAdmin = user?.roleName === 'admin';
+  const isMeterUser = user?.roleName === 'meter_user';
+  const isCapturer = user?.roleName === 'capturer';
+
+  const canSwitchBranches = canWrite('users') || (canRead('meters') && !user?.branch);
   const effectiveBranch = canSwitchBranches ? (selectedBranch || 'JHB') : (user?.branch || null);
-  
-  // Helper to update selectedBranch and persist to localStorage
+
   const updateSelectedBranch = (branch) => {
     if (canSwitchBranches) {
       setSelectedBranch(branch);
@@ -99,20 +121,33 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  /** Call to refetch user and permissions from the server (e.g. after role was updated). */
+  const refetchAuth = async () => {
+    if (localStorage.getItem('token')) {
+      await fetchAuth();
+    }
+  };
+
   return (
-    <AuthContext.Provider value={{ 
-      user, 
-      loading, 
-      login, 
-      logout, 
-      isAdmin,
-      isMeterUser,
-      isCapturer,
-      selectedBranch,
-      setSelectedBranch,
-      effectiveBranch,
-      updateSelectedBranch
-    }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        permissions,
+        loading,
+        login,
+        logout,
+        canRead,
+        canWrite,
+        isAdmin,
+        isMeterUser,
+        isCapturer,
+        selectedBranch,
+        setSelectedBranch,
+        effectiveBranch,
+        updateSelectedBranch,
+        refetchAuth,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

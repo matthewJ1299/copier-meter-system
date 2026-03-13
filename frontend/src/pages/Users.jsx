@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { usersApi } from '../services/api';
+import { usersApi, rolesApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 import { 
@@ -25,6 +25,11 @@ const Users = () => {
     queryKey: ['users'],
     queryFn: () => usersApi.getAll(),
   });
+  const { data: rolesData } = useQuery({
+    queryKey: ['roles'],
+    queryFn: () => rolesApi.getAll(),
+  });
+  const roles = rolesData?.roles || [];
 
   const deleteMutation = useMutation({
     mutationFn: (id) => usersApi.delete(id),
@@ -98,15 +103,15 @@ const Users = () => {
               <div className="flex items-center">
                 <div className={clsx(
                   'w-10 h-10 rounded-full flex items-center justify-center',
-                  user.role === 'admin' ? 'bg-purple-100' 
-                    : user.role === 'meter_user' ? 'bg-green-100'
+                  (user.roleName ?? user.appRole?.name) === 'admin' ? 'bg-purple-100' 
+                    : (user.roleName ?? user.appRole?.name) === 'meter_user' ? 'bg-green-100'
                     : 'bg-gray-100'
                 )}>
-                  {user.role === 'admin' ? (
+                  {(user.roleName ?? user.appRole?.name) === 'admin' ? (
                     <Shield className="h-5 w-5 text-purple-600" />
-                  ) : user.role === 'meter_user' ? (
+                  ) : (user.roleName ?? user.appRole?.name) === 'meter_user' ? (
                     <Printer className="h-5 w-5 text-green-600" />
-                  ) : user.role === 'capturer' ? (
+                  ) : (user.roleName ?? user.appRole?.name) === 'capturer' ? (
                     <Printer className="h-5 w-5 text-blue-600" />
                   ) : (
                     <UserIcon className="h-5 w-5 text-gray-600" />
@@ -142,20 +147,8 @@ const Users = () => {
             </div>
             <div className="mt-3 pt-3 border-t space-y-2">
               <div className="flex items-center justify-between">
-                <span className={clsx(
-                  'inline-flex px-2 py-1 rounded-full text-xs font-medium',
-                  user.role === 'admin' 
-                    ? 'bg-purple-100 text-purple-700' 
-                    : user.role === 'meter_user'
-                    ? 'bg-green-100 text-green-700'
-                    : user.role === 'capturer'
-                    ? 'bg-blue-100 text-blue-700'
-                    : 'bg-gray-100 text-gray-600'
-                )}>
-                  {user.role === 'admin' ? 'Administrator' 
-                    : user.role === 'meter_user' ? 'Meter User'
-                    : user.role === 'capturer' ? 'Capturer'
-                    : 'Unknown'}
+                <span className="inline-flex px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+                  {user.appRole?.name ?? user.roleName ?? 'Unknown'}
                 </span>
                 <span className="text-xs text-gray-400">
                   {new Date(user.createdAt).toLocaleDateString()}
@@ -181,6 +174,7 @@ const Users = () => {
       {showModal && (
         <UserModal
           user={editingUser}
+          roles={roles}
           onClose={handleCloseModal}
         />
       )}
@@ -188,15 +182,16 @@ const Users = () => {
   );
 };
 
-const UserModal = ({ user, onClose }) => {
+const UserModal = ({ user, roles, onClose }) => {
   const queryClient = useQueryClient();
   const isEditing = !!user;
+  const defaultRoleId = roles?.length ? roles[0].id : null;
 
   const [formData, setFormData] = useState({
     name: user?.name || '',
     email: user?.email || '',
     password: '',
-    role: user?.role || 'meter_user',
+    roleId: user?.roleId || defaultRoleId || '',
     branch: user?.branch || '',
   });
 
@@ -209,11 +204,9 @@ const UserModal = ({ user, onClose }) => {
     mutationFn: (data) => {
       const payload = { ...data };
       if (!payload.password) delete payload.password;
-      // Convert empty string to null for branch field
-      if (payload.branch === '') {
-        payload.branch = null;
-      }
-      return isEditing 
+      if (payload.branch === '') payload.branch = null;
+      if (payload.roleId === '') payload.roleId = null;
+      return isEditing
         ? usersApi.update(user.id, payload)
         : usersApi.create(payload);
     },
@@ -305,20 +298,21 @@ const UserModal = ({ user, onClose }) => {
               Role *
             </label>
             <select
-              name="role"
-              value={formData.role}
+              name="roleId"
+              value={formData.roleId || ''}
               onChange={handleChange}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
-              <option value="meter_user">Meter User</option>
-              <option value="capturer">Capturer</option>
-              <option value="admin">Administrator</option>
+              <option value="">Select role</option>
+              {roles.map((r) => (
+                <option key={r.id} value={r.id}>{r.name}</option>
+              ))}
             </select>
           </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
-              Branch {formData.role === 'meter_user' || formData.role === 'capturer' ? '*' : '(optional)'}
+              Branch (optional)
             </label>
             <select
               name="branch"
@@ -331,9 +325,7 @@ const UserModal = ({ user, onClose }) => {
               <option value="CT">Cape Town (CT)</option>
             </select>
             <p className="mt-1 text-xs text-gray-500">
-              {(formData.role === 'meter_user' || formData.role === 'capturer') 
-                ? 'Leave blank for all branches access, or select a specific branch'
-                : 'Assign a branch to restrict user access to specific branch data'}
+              Leave blank for all branches access, or select a specific branch
             </p>
           </div>
 

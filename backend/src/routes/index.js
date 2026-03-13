@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import authRoutes from './auth.routes.js';
 import userRoutes from './user.routes.js';
+import roleRoutes from './role.routes.js';
 import machineRoutes from './machine.routes.js';
 import readingRoutes from './reading.routes.js';
 import dashboardRoutes from './dashboard.routes.js';
@@ -33,6 +34,9 @@ router.use('/audit', auditRoutes);
 
 // User management
 router.use('/users', userRoutes);
+
+// Role management (permission matrix)
+router.use('/roles', roleRoutes);
 
 // Health check
 router.get('/health', (req, res) => {

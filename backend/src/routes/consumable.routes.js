@@ -13,8 +13,7 @@ import {
   getTonerAlerts,
   importPartOrders,
 } from '../controllers/consumable.controller.js';
-import { authenticate, requireAdmin } from '../middleware/auth.js';
-import { requireMeterReadingAccess, requireConsumableAccess } from '../middleware/permissions.js';
+import { authenticate, requirePermission } from '../middleware/auth.js';
 import { validate, validateQuery } from '../middleware/validate.js';
 import {
   recordPartOrderSchema,
@@ -27,34 +26,21 @@ import {
 const router = Router();
 
 router.use(authenticate);
-router.use(requireConsumableAccess);
 
-// Model part CRUD (admin) - define before /model-parts to avoid :id capturing "all"
-router.get('/model-parts/all', requireAdmin, getModelPartsAll);
-router.get('/model-parts/:id', requireAdmin, getModelPartById);
-router.post('/model-parts', requireAdmin, validate(createModelPartSchema), createModelPart);
-router.put('/model-parts/:id', requireAdmin, validate(updateModelPartSchema), updateModelPart);
-router.delete('/model-parts/:id', requireAdmin, deleteModelPart);
+router.get('/model-parts/all', requirePermission('consumables_config', 'read'), getModelPartsAll);
+router.get('/model-parts/:id', requirePermission('consumables_config', 'read'), getModelPartById);
+router.post('/model-parts', requirePermission('consumables_config', 'write'), validate(createModelPartSchema), createModelPart);
+router.put('/model-parts/:id', requirePermission('consumables_config', 'write'), validate(updateModelPartSchema), updateModelPart);
+router.delete('/model-parts/:id', requirePermission('consumables_config', 'write'), deleteModelPart);
 
-// Model parts for a model (used when ordering) - query ?model=XXX
-router.get('/model-parts', getModelParts);
+router.get('/model-parts', requirePermission('consumables', 'read'), getModelParts);
 
-// Record a part order/replacement
-router.post('/orders', validate(recordPartOrderSchema), recordPartOrder);
+router.post('/orders', requirePermission('consumables', 'write'), validate(recordPartOrderSchema), recordPartOrder);
+router.post('/orders/import', requirePermission('consumables_config', 'write'), validate(importPartOrdersSchema), importPartOrders);
+router.delete('/orders/:id', requirePermission('consumables_config', 'write'), deletePartOrder);
 
-// Import past part orders from CSV (admin only)
-router.post('/orders/import', requireAdmin, validate(importPartOrdersSchema), importPartOrders);
-
-// Delete a part order record (admin only)
-router.delete('/orders/:id', requireAdmin, deletePartOrder);
-
-// Machine consumable history
-router.get('/machines/:machineId/history', getMachineHistory);
-
-// Summary view with filters
-router.get('/summary', validateQuery(consumableSummaryQuerySchema), getSummary);
-
-// Toner alerts by customer (for warning badges on customer tiles)
-router.get('/toner-alerts', getTonerAlerts);
+router.get('/machines/:machineId/history', requirePermission('consumables', 'read'), getMachineHistory);
+router.get('/summary', requirePermission('consumables', 'read'), validateQuery(consumableSummaryQuerySchema), getSummary);
+router.get('/toner-alerts', requirePermission('consumables', 'read'), getTonerAlerts);
 
 export default router;

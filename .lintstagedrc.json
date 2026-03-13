@@ -1,0 +1,4 @@
+{
+  "backend/src/**/*.js": "cd backend && npx eslint --fix",
+  "frontend/src/**/*.{js,jsx}": "cd frontend && npx eslint --fix"
+}

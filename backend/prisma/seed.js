@@ -1,97 +1,62 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { SEED_ROLES } from '../src/constants/permissions.js';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('Seeding database...');
 
-  // Create admin user (always update password so demo credentials work after re-seed)
-  const adminPassword = await bcrypt.hash('admin123', 12);
-  const admin = await prisma.user.upsert({
-    where: { email: 'admin@example.com' },
-    update: { passwordHash: adminPassword, name: 'System Admin', role: 'admin' },
-    create: {
-      email: 'admin@example.com',
-      passwordHash: adminPassword,
-      name: 'System Admin',
-      role: 'admin',
-    },
-  });
-  console.log('Created admin user:', admin.email);
+  // Seed AppRole for each legacy role (upsert by name)
+  const roleNameToId = {};
+  for (const { name, permissions } of SEED_ROLES) {
+    const row = await prisma.appRole.upsert({
+      where: { name },
+      update: { permissions },
+      create: { name, permissions },
+    });
+    roleNameToId[name] = row.id;
+  }
+  console.log('Created/updated roles:', Object.keys(roleNameToId).join(', '));
 
-  // Create management user (always update password so demo credentials work after re-seed)
-  const managementPassword = await bcrypt.hash('management123', 12);
-  const management = await prisma.user.upsert({
-    where: { email: 'management@example.com' },
-    update: { passwordHash: managementPassword, name: 'Management User', role: 'management' },
-    create: {
-      email: 'management@example.com',
-      passwordHash: managementPassword,
-      name: 'Management User',
-      role: 'management',
-    },
-  });
-  console.log('Created management user:', management.email);
+  const upsertUser = async (email, password, name, roleName, branch = null, extra = {}) => {
+    const roleId = roleNameToId[roleName];
+    if (!roleId) throw new Error(`Unknown role: ${roleName}`);
+    const passwordHash = await bcrypt.hash(password, 12);
+    return prisma.user.upsert({
+      where: { email },
+      update: { passwordHash, name, roleId, branch, ...extra },
+      create: {
+        email,
+        passwordHash,
+        name,
+        roleId,
+        branch,
+        ...extra,
+      },
+    });
+  };
 
-  // Create regular user (always update password so demo credentials work after re-seed)
-  const userPassword = await bcrypt.hash('user123', 12);
-  const user = await prisma.user.upsert({
-    where: { email: 'user@example.com' },
-    update: { passwordHash: userPassword, name: 'Regular User', role: 'user' },
-    create: {
-      email: 'user@example.com',
-      passwordHash: userPassword,
-      name: 'Regular User',
-      role: 'user',
-    },
-  });
-  console.log('Created regular user:', user.email);
+  await upsertUser('admin@example.com', 'admin123', 'System Admin', 'admin');
+  console.log('Created admin user: admin@example.com');
 
-  // Create meter user (always update password so demo credentials work after re-seed)
-  const meterUserPassword = await bcrypt.hash('meter123', 12);
-  const meterUser = await prisma.user.upsert({
-    where: { email: 'meter@example.com' },
-    update: { passwordHash: meterUserPassword, name: 'Meter User', role: 'meter_user', branch: 'JHB' },
-    create: {
-      email: 'meter@example.com',
-      passwordHash: meterUserPassword,
-      name: 'Meter User',
-      role: 'meter_user',
-      branch: 'JHB',
-    },
-  });
-  console.log('Created meter user:', meterUser.email);
+  await upsertUser('management@example.com', 'management123', 'Management User', 'management');
+  console.log('Created management user: management@example.com');
 
-  // Create sales agent (always update password so demo credentials work after re-seed)
-  const salesAgentPassword = await bcrypt.hash('sales123', 12);
-  const salesAgent = await prisma.user.upsert({
-    where: { email: 'sales@example.com' },
-    update: { passwordHash: salesAgentPassword, name: 'Sales Agent', role: 'sales_agent', branch: 'JHB' },
-    create: {
-      email: 'sales@example.com',
-      passwordHash: salesAgentPassword,
-      name: 'Sales Agent',
-      role: 'sales_agent',
-      branch: 'JHB',
-    },
-  });
-  console.log('Created sales agent:', salesAgent.email);
+  await upsertUser('user@example.com', 'user123', 'Regular User', 'user');
+  console.log('Created regular user: user@example.com');
 
-  // Create capturer (capture-only, no customers/consumables)
-  const capturerPassword = await bcrypt.hash('capturer123', 12);
-  const capturer = await prisma.user.upsert({
-    where: { email: 'capturer@example.com' },
-    update: { passwordHash: capturerPassword, name: 'Capturer', role: 'capturer', branch: 'JHB' },
-    create: {
-      email: 'capturer@example.com',
-      passwordHash: capturerPassword,
-      name: 'Capturer',
-      role: 'capturer',
-      branch: 'JHB',
-    },
-  });
-  console.log('Created capturer:', capturer.email);
+  await upsertUser('meter@example.com', 'meter123', 'Meter User', 'meter_user', 'JHB');
+  console.log('Created meter user: meter@example.com');
+
+  await upsertUser('sales@example.com', 'sales123', 'Sales Agent', 'sales_agent', 'JHB');
+  console.log('Created sales agent: sales@example.com');
+
+  await upsertUser('capturer@example.com', 'capturer123', 'Capturer', 'capturer', 'JHB');
+  console.log('Created capturer: capturer@example.com');
+
+  const admin = await prisma.user.findUnique({ where: { email: 'admin@example.com' } });
+  if (!admin) throw new Error('Admin user not found after seed');
 
   // Create sample customers (find or create by name)
   const customerNames = [
@@ -178,10 +143,9 @@ async function main() {
   console.log('Created historical readings for last month');
   console.log('(Add makes/models via Admin Tools → Machine Configuration)');
   console.log('Seeding completed!');
-  console.log('\nTest credentials:');
-  console.log('  Admin: admin@example.com / admin123');
-  console.log('  Meter User: meter@example.com / meter123');
-  console.log('  Capturer: capturer@example.com / capturer123');
+  if (process.env.NODE_ENV === 'development' && process.env.SHOW_SEED_CREDENTIALS === '1') {
+    console.log('Demo users: see README or .env.example for test accounts.');
+  }
 }
 
 main()

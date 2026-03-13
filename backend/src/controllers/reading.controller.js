@@ -18,7 +18,7 @@ export class ReadingController {
     // Admins can specify branch or use their branch, or see all if not specified
     // Non-admins use query branch if provided, otherwise their assigned branch, or see all if no branch assigned
     let branch = null;
-    if (hasAdminAccess(req.user.role)) {
+    if (hasAdminAccess(req.user)) {
       branch = queryBranch || req.user.branch || null;
     } else {
       // For non-admins, use query branch if provided (from frontend), otherwise use their assigned branch
@@ -61,7 +61,7 @@ export class ReadingController {
     // Admins can specify branch or use their branch, or see all if not specified
     // Non-admins use query branch if provided, otherwise their assigned branch, or see all if no branch assigned
     let branch = null;
-    if (hasAdminAccess(req.user.role)) {
+    if (hasAdminAccess(req.user)) {
       branch = queryBranch || req.user.branch || null;
     } else {
       // For non-admins, use query branch if provided (from frontend), otherwise use their assigned branch
@@ -85,7 +85,7 @@ export class ReadingController {
     // Get branch: admins and management can specify, non-admins use their branch
     // If no branch specified, don't filter by branch (show all history for that machine)
     let branch = null;
-    if (hasAdminAccess(req.user.role)) {
+    if (hasAdminAccess(req.user)) {
       branch = req.query.branch || req.user.branch || null;
     } else {
       branch = req.user.branch || null;
@@ -99,7 +99,7 @@ export class ReadingController {
     const { year, month, includeDecommissioned } = req.query;
     
     // Only admins can access split by branch view
-    if (!hasAdminAccess(req.user.role)) {
+    if (!hasAdminAccess(req.user)) {
       return res.status(403).json({ error: 'Only administrators can view split by branch data' });
     }
 
@@ -115,7 +115,7 @@ export class ReadingController {
     const { year, month } = req.query;
     
     // Only admins can export split by branch
-    if (!hasAdminAccess(req.user.role)) {
+    if (!hasAdminAccess(req.user)) {
       return res.status(403).json({ error: 'Only administrators can export split by branch data' });
     }
 
@@ -142,33 +142,24 @@ export class ReadingController {
     res.json(result);
   });
 
-  unlockMonth = async (req, res) => {
-    try {
-      const { year, month, branch } = req.query;
+  unlockMonth = asyncHandler(async (req, res) => {
+    const { year, month, branch } = req.query;
 
-      if (!year || !month || !branch) {
-        return res.status(400).json({ error: 'Year, month, and branch are required' });
-      }
-
-      const y = parseInt(year, 10);
-      const m = parseInt(month, 10);
-      const b = String(branch).toUpperCase();
-      if (isNaN(y) || isNaN(m) || !['JHB', 'CT'].includes(b)) {
-        return res.status(400).json({ error: 'Invalid year, month, or branch' });
-      }
-
-      const result = await this.readingService.unlockMonth(y, m, b);
-      this.auditService.log(req.user.id, 'reading_unlock', 'reading', null, { year: y, month: m, branch: b });
-      res.json(result);
-    } catch (err) {
-      console.error('Unlock failed:', err);
-      res.status(500).json({
-        error: 'Failed to unlock',
-        message: err.message,
-        ...(process.env.NODE_ENV !== 'production' && { stack: err.stack }),
-      });
+    if (!year || !month || !branch) {
+      return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Year, month, and branch are required' } });
     }
-  };
+
+    const y = parseInt(year, 10);
+    const m = parseInt(month, 10);
+    const b = String(branch).toUpperCase();
+    if (isNaN(y) || isNaN(m) || !['JHB', 'CT'].includes(b)) {
+      return res.status(400).json({ success: false, error: { code: 'VALIDATION_ERROR', message: 'Invalid year, month, or branch' } });
+    }
+
+    const result = await this.readingService.unlockMonth(y, m, b);
+    this.auditService.log(req.user.id, 'reading_unlock', 'reading', null, { year: y, month: m, branch: b });
+    res.json(result);
+  });
 }
 
 // Export singleton instance

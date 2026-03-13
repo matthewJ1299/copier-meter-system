@@ -1,7 +1,8 @@
-import prisma from '../config/database.js';
+import prisma from '../core/config/database.js';
 import { ReadingRepository } from './reading.repository.js';
 import { MachineRepository } from './machine.repository.js';
 import { UserRepository } from './user.repository.js';
+import { RoleRepository } from './role.repository.js';
 import { SubmissionRepository } from './submission.repository.js';
 import { ModelPartRepository } from './modelPart.repository.js';
 import { PartReplacementRepository } from './partReplacement.repository.js';
@@ -15,6 +16,7 @@ export const repositories = {
   reading: new ReadingRepository(prisma),
   machine: new MachineRepository(prisma),
   user: new UserRepository(prisma),
+  role: new RoleRepository(prisma),
   submission: new SubmissionRepository(prisma),
   modelPart: new ModelPartRepository(prisma),
   partReplacement: new PartReplacementRepository(prisma),
@@ -25,6 +27,7 @@ export {
   ReadingRepository,
   MachineRepository,
   UserRepository,
+  RoleRepository,
   SubmissionRepository,
   ModelPartRepository,
   PartReplacementRepository,

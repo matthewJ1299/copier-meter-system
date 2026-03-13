@@ -1,48 +1,55 @@
-import { AppError } from '../utils/errors.js';
+import { AppError, ValidationError, NotFoundError, ConflictError, UnauthorizedError, ForbiddenError } from '../utils/errors.js';
+import { logger } from '../core/utils/logger.js';
+
+const ERROR_CODE_MAP = {
+  ValidationError: 'VALIDATION_ERROR',
+  NotFoundError: 'NOT_FOUND',
+  ConflictError: 'CONFLICT',
+  UnauthorizedError: 'UNAUTHORIZED',
+  ForbiddenError: 'FORBIDDEN',
+};
 
 /**
  * Global Error Handler Middleware
- * Centralized error handling following DRY principle
+ * Returns standardized envelope: { success: false, error: { code, message, details? } }
  */
 export const errorHandler = (err, req, res, next) => {
-  // Log error for debugging
-  console.error('Error:', {
-    message: err.message,
-    stack: err.stack,
-    statusCode: err.statusCode,
-    name: err.name,
-  });
+  logger.error({ err, statusCode: err.statusCode, name: err.name }, err.message);
 
-  // If error is an AppError (operational error), use its status code
   if (err instanceof AppError) {
+    const code = ERROR_CODE_MAP[err.name] || 'INTERNAL_ERROR';
+    const details = err.errors ?? null;
     return res.status(err.statusCode).json({
-      error: err.message,
-      ...(err.errors && { errors: err.errors }),
+      success: false,
+      error: {
+        code,
+        message: err.message,
+        ...(details != null && { details }),
+      },
     });
   }
 
-  // Handle Prisma errors
   if (err.code === 'P2002') {
     return res.status(409).json({
-      error: 'A record with this value already exists',
+      success: false,
+      error: { code: 'CONFLICT', message: 'A record with this value already exists' },
     });
   }
 
   if (err.code === 'P2025') {
     return res.status(404).json({
-      error: 'Record not found',
+      success: false,
+      error: { code: 'NOT_FOUND', message: 'Record not found' },
     });
   }
 
-  // Default to 500 server error
   res.status(500).json({
-    error: process.env.NODE_ENV === 'production' 
-      ? 'Internal server error' 
-      : err.message,
-    ...(process.env.NODE_ENV !== 'production' && { 
-      stack: err.stack,
-      details: err.toString() 
-    }),
+    success: false,
+    error: {
+      code: 'INTERNAL_ERROR',
+      message: process.env.NODE_ENV === 'production' ? 'Internal server error' : err.message,
+      ...(process.env.NODE_ENV !== 'production' && { details: err.toString() }),
+    },
   });
 };
 

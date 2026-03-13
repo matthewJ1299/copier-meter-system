@@ -27,9 +27,9 @@ export class MachineController {
     // Meter users with branch assigned: use their branch only (cannot switch)
     // Meter users with no branch (can switch): use selected branch from UI
     let branch = null;
-    if (hasAdminAccess(req.user.role)) {
+    if (hasAdminAccess(req.user)) {
       branch = validBranch || (req.user.branch ? String(req.user.branch).toUpperCase() : null) || null;
-    } else if ((req.user.role === 'meter_user' || req.user.role === 'capturer') && !req.user.branch) {
+    } else if ((req.user.appRole?.name === 'meter_user' || req.user.appRole?.name === 'capturer') && !req.user.branch) {
       // Meter user / capturer with no branch - can switch, use UI selection
       branch = validBranch || null;
     } else {
@@ -46,7 +46,7 @@ export class MachineController {
     
     // Enforce branch access: non-admins can only access machines from their branch (if they have one)
     // If no branch assigned, they can access all branches
-    if (req.user.role !== 'admin' && req.user.branch && machine.machine.branch !== req.user.branch) {
+    if (req.user.appRole?.name !== 'admin' && req.user.branch && machine.machine.branch !== req.user.branch) {
       return res.status(403).json({ error: 'Access denied: Machine belongs to a different branch' });
     }
     
@@ -59,9 +59,9 @@ export class MachineController {
     // - Meter users can use their assigned branch, or any branch if no branch assigned (all branches access)
     // - Default to JHB if no branch is set
     let branch;
-    if (hasAdminAccess(req.user.role)) {
+    if (hasAdminAccess(req.user)) {
       branch = req.body.branch || req.user.branch || 'JHB';
-    } else if (req.user.role === 'meter_user') {
+    } else if (req.user.appRole?.name === 'meter_user') {
       // Meter users can create machines for their assigned branch, or any branch if no branch assigned
       if (req.user.branch) {
         // If they have a branch assigned, use it (ignore any branch they try to specify)
@@ -87,14 +87,14 @@ export class MachineController {
     const existing = await this.machineService.getMachine(id);
     // If user has a branch assigned, they can only access machines from that branch
     // If no branch assigned, they can access all branches
-    if (!hasAdminAccess(req.user.role) && req.user.branch && existing.machine.branch !== req.user.branch) {
+    if (!hasAdminAccess(req.user) && req.user.branch && existing.machine.branch !== req.user.branch) {
       return res.status(403).json({ error: 'Access denied: Machine belongs to a different branch' });
     }
     
     // For non-admins, ensure they can't change branch or access machines from other branches
     // Meter users with no branch assigned can change branch (all branches access)
-    if (!hasAdminAccess(req.user.role) && req.body.branch) {
-      if (req.user.role === 'meter_user' && !req.user.branch) {
+    if (!hasAdminAccess(req.user) && req.body.branch) {
+      if (req.user.appRole?.name === 'meter_user' && !req.user.branch) {
         // Meter user with no branch can change branch (all branches access)
         // Allow the branch change
       } else {
@@ -105,9 +105,9 @@ export class MachineController {
 
     // If branch is being updated, validate it
     if (req.body.branch) {
-      const branch = hasAdminAccess(req.user.role)
+      const branch = hasAdminAccess(req.user)
         ? req.body.branch 
-        : (req.user.role === 'meter_user' && !req.user.branch)
+        : (req.user.appRole?.name === 'meter_user' && !req.user.branch)
           ? req.body.branch // Meter user with no branch can specify any branch
           : req.user.branch || 'JHB';
       
@@ -126,7 +126,7 @@ export class MachineController {
     const existing = await this.machineService.getMachine(id);
     // If user has a branch assigned, they can only access machines from that branch
     // If no branch assigned, they can access all branches
-    if (!hasAdminAccess(req.user.role) && req.user.branch && existing.machine.branch !== req.user.branch) {
+    if (!hasAdminAccess(req.user) && req.user.branch && existing.machine.branch !== req.user.branch) {
       return res.status(403).json({ error: 'Access denied: Machine belongs to a different branch' });
     }
     
@@ -142,7 +142,7 @@ export class MachineController {
     const existing = await this.machineService.getMachine(id);
     // If user has a branch assigned, they can only access machines from that branch
     // If no branch assigned, they can access all branches
-    if (!hasAdminAccess(req.user.role) && req.user.branch && existing.machine.branch !== req.user.branch) {
+    if (!hasAdminAccess(req.user) && req.user.branch && existing.machine.branch !== req.user.branch) {
       return res.status(403).json({ error: 'Access denied: Machine belongs to a different branch' });
     }
     
@@ -158,7 +158,7 @@ export class MachineController {
     const existing = await this.machineService.getMachine(id);
     // If user has a branch assigned, they can only access machines from that branch
     // If no branch assigned, they can access all branches
-    if (!hasAdminAccess(req.user.role) && req.user.branch && existing.machine.branch !== req.user.branch) {
+    if (!hasAdminAccess(req.user) && req.user.branch && existing.machine.branch !== req.user.branch) {
       return res.status(403).json({ error: 'Access denied: Machine belongs to a different branch' });
     }
     

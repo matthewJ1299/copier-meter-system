@@ -1,4 +1,4 @@
-import prisma from '../config/database.js';
+import prisma from '../core/config/database.js';
 import { repositories } from '../repositories/index.js';
 import { getPreviousMonth } from '../utils/date.utils.js';
 import { calculateReadingMetrics } from '../utils/reading.utils.js';

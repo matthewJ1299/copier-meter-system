@@ -1,26 +1,21 @@
-# Use Node.js LTS - Debian base has OpenSSL required by Prisma (Alpine causes "schema engine" errors)
-FROM node:18
-
-# Set working directory
+# Stage 1: build and generate Prisma client
+FROM node:18 AS builder
 WORKDIR /app
-
-# Copy package files
 COPY package*.json ./
-
-# Install all dependencies (needed for Prisma CLI)
 RUN npm ci
-
-# Copy Prisma schema
 COPY prisma ./prisma
-
-# Generate Prisma Client
 RUN npx prisma generate
 
-# Copy application code
+# Stage 2: production image (Debian base for Prisma; Alpine can cause schema engine issues)
+FROM node:18-slim
+RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 app
+WORKDIR /app
+
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/prisma ./prisma
+COPY package*.json ./
 COPY . .
 
-# Expose port
+USER app
 EXPOSE 3001
-
-# Run migrations then start the application
 CMD ["sh", "-c", "npx prisma migrate deploy && npm start"]

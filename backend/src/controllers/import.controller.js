@@ -15,7 +15,7 @@ export class ImportController {
 
   importMachines = asyncHandler(async (req, res) => {
     const { data, year, month } = req.body;
-    const branch = hasAdminAccess(req.user.role) ? req.body.branch || req.user.branch : req.user.branch;
+    const branch = hasAdminAccess(req.user) ? req.body.branch || req.user.branch : req.user.branch;
     
     if (!branch) {
       return res.status(400).json({ error: 'Branch is required' });
