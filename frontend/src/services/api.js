@@ -13,9 +13,9 @@ const api = axios.create({
   },
 });
 
-// Add auth token to requests
+// Add auth token to requests (sessionStorage = logout when tab closes)
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+  const token = sessionStorage.getItem('token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -28,10 +28,10 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      const isLoginRequest = error.config?.url?.includes('/auth/login');
-      if (!isLoginRequest) {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+      const isAuthStep = error.config?.url?.includes('/auth/login') || error.config?.url?.includes('/auth/verify-2fa');
+      if (!isAuthStep) {
+        sessionStorage.removeItem('token');
+        sessionStorage.removeItem('user');
         window.location.href = '/login';
       }
     }
@@ -42,7 +42,12 @@ api.interceptors.response.use(
 // Auth API
 export const authApi = {
   login: (data) => api.post('/auth/login', data),
+  verify2FA: (data) => api.post('/auth/verify-2fa', data),
   getMe: () => api.get('/auth/me'),
+  get2FAStatus: () => api.get('/auth/2fa/status'),
+  setup2FA: () => api.post('/auth/2fa/setup'),
+  verify2FASetup: (data) => api.post('/auth/2fa/verify-setup', data),
+  disable2FA: (data) => api.post('/auth/2fa/disable', data),
 };
 
 // Users API
@@ -93,8 +98,8 @@ export const readingsApi = {
     return api.get('/readings', { params });
   },
   submit: (data) => api.post('/readings', data),
-  export: (year, month, branch = null) => {
-    const params = { year, month };
+  export: (year, month, branch = null, format = 'xlsx') => {
+    const params = { year, month, format };
     if (branch) params.branch = branch;
     return api.get('/readings/export', { 
       params,
@@ -125,6 +130,14 @@ export const dashboardApi = {
 // Audit / Transaction History API (admin only)
 export const auditApi = {
   getHistory: (params = {}) => api.get('/audit', { params }).then(res => res.data),
+};
+
+// Notifications API (admin only)
+export const notificationsApi = {
+  getAll: (params = {}) => api.get('/notifications', { params }).then(res => res.data),
+  getUnreadCount: () => api.get('/notifications/unread-count').then(res => res.data),
+  markRead: (id) => api.patch(`/notifications/${id}/read`),
+  markAllRead: () => api.post('/notifications/mark-all-read'),
 };
 
 // Customers API
@@ -173,6 +186,12 @@ export const consumablesApi = {
   createModelPart: (data) => api.post('/consumables/model-parts', data).then(res => res.data),
   updateModelPart: (id, data) => api.put(`/consumables/model-parts/${id}`, data).then(res => res.data),
   deleteModelPart: (id) => api.delete(`/consumables/model-parts/${id}`).then(res => res.data),
+  increaseCosts: (percentIncrease, branch = null, makeId = null) =>
+    api.post('/consumables/model-parts/increase-costs', {
+      percentIncrease,
+      branch: branch || undefined,
+      makeId: makeId || undefined,
+    }).then(res => res.data),
   recordPartOrder: (data) => api.post('/consumables/orders', data).then(res => res.data),
   importPartOrders: (data) => api.post('/consumables/orders/import', { data }).then(res => res.data),
   deletePartOrder: (id) => api.delete(`/consumables/orders/${id}`).then(res => res.data),

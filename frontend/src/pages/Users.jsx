@@ -138,7 +138,7 @@ const Users = () => {
                 <button
                   onClick={() => handleDelete(user)}
                   disabled={user.id === currentUser.id}
-                  className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                  className="p-1.5 text-gray-400 hover:text-gray-900 hover:bg-gray-100 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                   title="Delete"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -238,7 +238,7 @@ const UserModal = ({ user, roles, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-xl shadow-xl max-w-md w-full">
         <div className="flex items-center justify-between p-4 border-b">
           <h2 className="text-lg font-semibold">

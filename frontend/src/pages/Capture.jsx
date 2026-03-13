@@ -1,5 +1,6 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router-dom';
 import { readingsApi } from '../services/api';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
@@ -13,6 +14,7 @@ import {
   AlertCircle,
   Download,
   FileSpreadsheet,
+  FileText,
   X,
   Trash2,
   MessageSquare,
@@ -22,25 +24,32 @@ import clsx from 'clsx';
 
 const Capture = () => {
   const queryClient = useQueryClient();
-  const { isAdmin, effectiveBranch } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { isAdmin, effectiveBranch, updateSelectedBranch, canSwitchBranches } = useAuth();
   const now = new Date();
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1);
+  const urlYear = searchParams.get('year');
+  const urlMonth = searchParams.get('month');
+  const urlBranch = searchParams.get('branch');
+  const highlightMachineId = searchParams.get('machineId');
+  const [year, setYear] = useState(urlYear ? parseInt(urlYear, 10) : now.getFullYear());
+  const [month, setMonth] = useState(urlMonth ? parseInt(urlMonth, 10) : now.getMonth() + 1);
   const [search, setSearch] = useState('');
   const [editedReadings, setEditedReadings] = useState({});
   const [errors, setErrors] = useState({});
 
+  const queryBranch = urlBranch && canSwitchBranches ? urlBranch : effectiveBranch;
+
   const { data, isLoading, error, isError } = useQuery({
-    queryKey: ['readings', year, month, effectiveBranch],
-    queryFn: () => readingsApi.get(year, month, false, effectiveBranch),
+    queryKey: ['readings', year, month, queryBranch],
+    queryFn: () => readingsApi.get(year, month, false, queryBranch),
     enabled: !!year && !!month, // Ensure query runs when year/month are set
   });
 
   const unlockMutation = useMutation({
-    mutationFn: () => readingsApi.unlock(year, month, effectiveBranch),
+    mutationFn: () => readingsApi.unlock(year, month, queryBranch),
     onSuccess: (response) => {
       toast.success(response.data.message || 'Month unlocked');
-      queryClient.invalidateQueries(['readings', year, month, effectiveBranch]);
+      queryClient.invalidateQueries(['readings', year, month, queryBranch]);
     },
     onError: (error) => {
       const msg = error.response?.data?.message || error.response?.data?.error || 'Failed to unlock';
@@ -49,7 +58,7 @@ const Capture = () => {
   });
 
   const submitMutation = useMutation({
-    mutationFn: (readings) => readingsApi.submit({ year, month, readings, branch: effectiveBranch }),
+    mutationFn: (readings) => readingsApi.submit({ year, month, readings, branch: queryBranch }),
     onSuccess: (response) => {
       const { savedCount, skippedCount, skippedSerialNumbers } = response.data;
       toast.success(`Saved ${savedCount} readings${skippedCount ? `. ${skippedCount} skipped (wrong branch)` : ''}`);
@@ -58,7 +67,7 @@ const Capture = () => {
       }
       setEditedReadings({});
       setErrors({});
-      queryClient.invalidateQueries(['readings', year, month, effectiveBranch]);
+      queryClient.invalidateQueries(['readings', year, month, queryBranch]);
       queryClient.invalidateQueries(['toner-alerts']);
     },
     onError: (error) => {
@@ -90,6 +99,38 @@ const Capture = () => {
     ? Math.round((summary.capturedCount / summary.totalMachines) * 100)
     : 0;
   const isComplete = summary.totalMachines > 0 && summary.capturedCount === summary.totalMachines;
+
+  // Sync year/month/branch from URL when they change (e.g. from notification link)
+  useEffect(() => {
+    if (urlYear && urlMonth) {
+      const y = parseInt(urlYear, 10);
+      const m = parseInt(urlMonth, 10);
+      if (!isNaN(y) && y >= 2000 && y <= 2100) setYear(y);
+      if (!isNaN(m) && m >= 1 && m <= 12) setMonth(m);
+    }
+    if (urlBranch && canSwitchBranches && (urlBranch === 'JHB' || urlBranch === 'CT')) {
+      updateSelectedBranch(urlBranch);
+    }
+  }, [urlYear, urlMonth, urlBranch, canSwitchBranches, updateSelectedBranch]);
+
+  // Scroll to machine row when arriving from notification link
+  useEffect(() => {
+    if (!highlightMachineId || machines.length === 0) return;
+    const timer = setTimeout(() => {
+      const row = document.querySelector(`[data-machine-id="${highlightMachineId}"]`);
+      if (row) {
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        row.classList.add('ring-2', 'ring-red-400', 'ring-offset-2');
+        setTimeout(() => row.classList.remove('ring-2', 'ring-red-400', 'ring-offset-2'), 3000);
+        setSearchParams((prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('machineId');
+          return next;
+        }, { replace: true });
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [highlightMachineId, machines.length, setSearchParams]);
 
   const filteredMachines = useMemo(() => {
     if (!search) return machines;
@@ -212,7 +253,7 @@ const Capture = () => {
     }
 
     try {
-      await readingsApi.submit({ year, month, readings: [reading], branch: effectiveBranch });
+      await readingsApi.submit({ year, month, readings: [reading], branch: queryBranch });
       toast.success(`Saved readings for ${machine.machine.machineSerialNumber}`);
       
       // Remove this machine from editedReadings
@@ -233,7 +274,7 @@ const Capture = () => {
         return newErrors;
       });
       
-      queryClient.invalidateQueries(['readings', year, month, effectiveBranch]);
+      queryClient.invalidateQueries(['readings', year, month, queryBranch]);
       queryClient.invalidateQueries(['toner-alerts']);
     } catch (error) {
       if (error.response?.data?.errors) {
@@ -308,14 +349,14 @@ const Capture = () => {
         return newErrors;
       });
       
-      queryClient.invalidateQueries(['readings', year, month, effectiveBranch]);
+      queryClient.invalidateQueries(['readings', year, month, queryBranch]);
       queryClient.invalidateQueries(['toner-alerts']);
     } catch (error) {
       toast.error(error.response?.data?.error || 'Failed to delete reading');
     }
   };
 
-  const handleSubmitAndExport = async () => {
+  const handleSubmitAndExport = async (format = 'xlsx') => {
     // First, save any pending changes
     if (Object.keys(editedReadings).length > 0) {
       const readingsToSubmit = [];
@@ -339,9 +380,9 @@ const Capture = () => {
 
       if (readingsToSubmit.length > 0) {
         try {
-          await readingsApi.submit({ year, month, readings: readingsToSubmit, branch: effectiveBranch });
+          await readingsApi.submit({ year, month, readings: readingsToSubmit, branch: queryBranch });
           setEditedReadings({});
-          queryClient.invalidateQueries(['readings', year, month, effectiveBranch]);
+          queryClient.invalidateQueries(['readings', year, month, queryBranch]);
           queryClient.invalidateQueries(['toner-alerts']);
         } catch (error) {
           toast.error('Failed to save readings before export');
@@ -350,20 +391,21 @@ const Capture = () => {
       }
     }
 
-    // Then export
+    // Then export (format is passed as argument: 'xlsx' or 'txt')
+    const ext = format === 'txt' ? 'txt' : 'xlsx';
     try {
-      const response = await readingsApi.export(year, month, effectiveBranch);
+      const response = await readingsApi.export(year, month, queryBranch, format);
       const url = window.URL.createObjectURL(new Blob([response.data]));
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `meter-readings-${effectiveBranch || 'all'}-${year}-${String(month).padStart(2, '0')}.xlsx`);
+      link.setAttribute('download', `meter-readings-${queryBranch || 'all'}-${year}-${String(month).padStart(2, '0')}.${ext}`);
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-      toast.success('Excel file exported successfully! Month has been locked.');
+      toast.success(`${format === 'txt' ? 'Text' : 'Excel'} file exported successfully! Month has been locked.`);
       // Refresh to get locked status
-      queryClient.invalidateQueries(['readings', year, month, effectiveBranch]);
+      queryClient.invalidateQueries(['readings', year, month, queryBranch]);
       queryClient.invalidateQueries(['toner-alerts']);
     } catch (error) {
       toast.error('Failed to export readings');
@@ -417,7 +459,7 @@ const Capture = () => {
           <h1 className="text-2xl font-bold text-gray-900">Monthly Capture</h1>
           <p className="text-gray-500">Enter meter readings for each machine</p>
           {isLocked && submission && (
-            <div className="mt-2 flex items-center justify-between gap-4 text-sm bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2">
+            <div data-tour="capture-locked" className="mt-2 flex items-center justify-between gap-4 text-sm bg-yellow-50 border border-yellow-200 rounded-lg px-3 py-2">
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-yellow-600 flex-shrink-0" />
                 <span className="text-yellow-800">
@@ -425,7 +467,7 @@ const Capture = () => {
                   {new Date(submission.submittedAt).toLocaleDateString()}
                 </span>
               </div>
-              {isAdmin && effectiveBranch && (
+              {isAdmin && queryBranch && (
                 <button
                   onClick={() => {
                     if (window.confirm('Unlock this month for editing? Anyone will be able to modify the readings.')) {
@@ -468,25 +510,44 @@ const Capture = () => {
           {!isLocked && (isComplete || isAdmin) ? (
             <div data-tour="submit-buttons" className="flex items-center gap-2">
               {isComplete ? (
-                // Show export button for all users when 100% complete
-                <button
-                  onClick={handleSubmitAndExport}
-                  className="flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors shadow-md"
-                >
-                  <FileSpreadsheet className="h-4 w-4 mr-2" />
-                  Submit & Export Excel
-                </button>
-              ) : (
-                // Show export button only for admins when not complete
-                <>
+                // Show export buttons for all users when 100% complete
+                <div className="flex items-center gap-2">
                   <button
-                    onClick={handleSubmitAndExport}
-                    className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shadow-md"
-                    title="Admin: Export available even if not 100% complete"
+                    onClick={() => handleSubmitAndExport('xlsx')}
+                    className="flex items-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors shadow-md"
                   >
                     <FileSpreadsheet className="h-4 w-4 mr-2" />
-                    Export Excel (Admin)
+                    Export Excel
                   </button>
+                  <button
+                    onClick={() => handleSubmitAndExport('txt')}
+                    className="flex items-center px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors shadow-md"
+                  >
+                    <FileText className="h-4 w-4 mr-2" />
+                    Export Text
+                  </button>
+                </div>
+              ) : (
+                // Show export buttons only for admins when not complete
+                <>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleSubmitAndExport('xlsx')}
+                      className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shadow-md"
+                      title="Admin: Export available even if not 100% complete"
+                    >
+                      <FileSpreadsheet className="h-4 w-4 mr-2" />
+                      Export Excel
+                    </button>
+                    <button
+                      onClick={() => handleSubmitAndExport('txt')}
+                      className="flex items-center px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition-colors shadow-md"
+                      title="Admin: Export available even if not 100% complete"
+                    >
+                      <FileText className="h-4 w-4 mr-2" />
+                      Export Text
+                    </button>
+                  </div>
                   <button
                     onClick={handleSave}
                     disabled={!hasChanges || submitMutation.isPending || isLocked}
@@ -604,6 +665,7 @@ const Capture = () => {
               {filteredMachines.map(({ machine, currentReading, previousReading }) => (
                 <tr 
                   key={machine.id}
+                  data-machine-id={machine.id}
                   className={clsx(
                     editedReadings[machine.id] && 'bg-blue-50'
                   )}

@@ -20,6 +20,18 @@ export class ConsumableController {
   recordPartOrder = asyncHandler(async (req, res) => {
     const data = { ...req.body, capturedBy: req.user.id };
     const result = await this.consumableService.recordPartOrder(data);
+    // Notify admins (fire-and-forget)
+    const { replacement } = result;
+    if (replacement?.machineId && replacement?.modelPart?.partName) {
+      services.notification.notifyPartOrderCaptured({
+        machineId: replacement.machineId,
+        partName: replacement.modelPart.partName,
+        machineSerialNumber: replacement.machine?.machineSerialNumber || 'Unknown',
+        customerName: replacement.machine?.customer?.name || null,
+        capturedByName: req.user.name || req.user.email || 'A user',
+        orderId: replacement.id,
+      }).catch((err) => console.error('Part order notification error:', err));
+    }
     res.status(201).json(result);
   });
 
@@ -68,6 +80,16 @@ export class ConsumableController {
     res.json(result);
   });
 
+  increaseCosts = asyncHandler(async (req, res) => {
+    const { percentIncrease, branch, makeId } = req.body;
+    const result = await this.consumableService.increaseCostsByPercent(
+      percentIncrease,
+      branch || null,
+      makeId || null
+    );
+    res.json(result);
+  });
+
   deletePartOrder = asyncHandler(async (req, res) => {
     const result = await this.consumableService.deletePartOrder(req.params.id);
     res.json(result);
@@ -95,6 +117,7 @@ export const getModelPartById = controller.getModelPartById.bind(controller);
 export const createModelPart = controller.createModelPart.bind(controller);
 export const updateModelPart = controller.updateModelPart.bind(controller);
 export const deleteModelPart = controller.deleteModelPart.bind(controller);
+export const increaseCosts = controller.increaseCosts.bind(controller);
 export const deletePartOrder = controller.deletePartOrder.bind(controller);
 export const getTonerAlerts = controller.getTonerAlerts.bind(controller);
 export const importPartOrders = controller.importPartOrders.bind(controller);

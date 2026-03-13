@@ -71,26 +71,51 @@ export const AuthProvider = ({ children }) => {
     return () => window.removeEventListener('focus', onFocus);
   }, []);
 
+  const completeLogin = (token, user, perms) => {
+    const userWith2FA = { ...user, twoFactorEnabled: user.twoFactorEnabled ?? false };
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(userWith2FA));
+    if (perms) localStorage.setItem('permissions', JSON.stringify(perms));
+    setUser(userWith2FA);
+    setPermissions(perms || null);
+    if (permCanWrite(perms, 'users') || (permCanRead(perms, 'meters') && !userWith2FA.branch)) {
+      const storedBranch = localStorage.getItem('selectedBranch');
+      setSelectedBranch(storedBranch || userWith2FA.branch || 'JHB');
+    }
+    return userWith2FA;
+  };
+
   const login = async (email, password) => {
     const response = await authApi.login({ email, password });
     const data = response?.data;
+    if (data?.requires2FA && data?.tempToken) {
+      return { requires2FA: true, tempToken: data.tempToken };
+    }
     if (!data?.token || !data?.user) {
       throw new Error('Invalid response from server. Check that the backend is running and CORS is configured.');
     }
-    const { token, user: userData, permissions: perms } = data;
+    const perms = data.permissions ?? null;
+    completeLogin(data.token, data.user, perms);
+    return data.user;
+  };
 
-    localStorage.setItem('token', token);
-    localStorage.setItem('user', JSON.stringify(userData));
-    if (perms) localStorage.setItem('permissions', JSON.stringify(perms));
-    setUser(userData);
-    setPermissions(perms || null);
-
-    if (permCanWrite(perms, 'users') || (permCanRead(perms, 'meters') && !userData.branch)) {
-      const storedBranch = localStorage.getItem('selectedBranch');
-      setSelectedBranch(storedBranch || userData.branch || 'JHB');
+  const loginWith2FA = async (tempToken, code) => {
+    const response = await authApi.verify2FA({ tempToken, code });
+    const data = response?.data;
+    if (!data?.token || !data?.user) {
+      throw new Error('Invalid response from server.');
     }
+    const perms = data.permissions ?? null;
+    completeLogin(data.token, data.user, perms);
+    return data.user;
+  };
 
-    return userData;
+  const refreshUser = async () => {
+    try {
+      await fetchAuth();
+    } catch {
+      // Ignore - user might have logged out
+    }
   };
 
   const logout = () => {
@@ -135,6 +160,8 @@ export const AuthProvider = ({ children }) => {
         permissions,
         loading,
         login,
+        loginWith2FA,
+        refreshUser,
         logout,
         canRead,
         canWrite,

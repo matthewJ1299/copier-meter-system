@@ -1,9 +1,9 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { 
-  LayoutDashboard, 
-  Printer, 
-  Users, 
+import {
+  LayoutDashboard,
+  Printer,
+  Users,
   KeyRound,
   LogOut,
   Menu,
@@ -17,11 +17,16 @@ import {
   Cog,
   ChevronDown,
   ChevronRight,
-  ArrowLeft
+  ArrowLeft,
+  Bell,
+  Shield
 } from 'lucide-react';
 import { useState, useEffect, useCallback } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import clsx from 'clsx';
 import logo from '../assets/logo.png';
+import Setup2FAPrompt from './Setup2FAPrompt';
+import { notificationsApi } from '../services/api';
 
 const Layout = ({ children }) => {
   const { user, logout, canRead, isAdmin, selectedBranch, updateSelectedBranch, effectiveBranch, canSwitchBranches } = useAuth();
@@ -30,6 +35,15 @@ const Layout = ({ children }) => {
   const showBackButton = location.pathname !== '/';
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [expandedSections, setExpandedSections] = useState(new Set());
+
+  const { data: unreadData } = useQuery({
+    queryKey: ['notifications', 'unread-count'],
+    queryFn: () => notificationsApi.getUnreadCount(),
+    enabled: !!isAdmin,
+    refetchInterval: 60000, // refresh every 60s
+    staleTime: 0, // always consider stale so invalidations trigger refetch
+  });
+  const unreadCount = unreadData?.count ?? 0;
 
   const toggleSection = (name) => {
     setExpandedSections((prev) => {
@@ -72,6 +86,7 @@ const Layout = ({ children }) => {
   const navigation = [
     { name: 'Home', href: '/', icon: Home },
     ...(copierChildren.length > 0 ? [{ name: 'Copier Service', href: '/copier-service', icon: Printer, children: copierChildren }] : []),
+    ...(isAdmin ? [{ name: 'Notifications', href: '/notifications', icon: Bell }] : []),
     ...(adminChildren.length > 0 ? [{ name: 'Admin Tools', href: '/admin', icon: Wrench, children: adminChildren }] : []),
   ];
 
@@ -79,7 +94,7 @@ const Layout = ({ children }) => {
     const path = location.pathname;
     let sectionToExpand = null;
     if (path.startsWith('/customers') || path.startsWith('/meter-readings') || path.startsWith('/capture') || path.startsWith('/history') || path.startsWith('/machines') || path.startsWith('/consumables')) sectionToExpand = 'Copier Service';
-    if (path.startsWith('/admin') || path.startsWith('/users') || path.startsWith('/transaction-history')) sectionToExpand = 'Admin Tools';
+    if (path.startsWith('/admin') || path.startsWith('/users') || path.startsWith('/transaction-history') || path.startsWith('/notifications')) sectionToExpand = 'Admin Tools';
     if (sectionToExpand) {
       setExpandedSections((prev) => new Set(prev).add(sectionToExpand));
     }
@@ -113,16 +128,16 @@ const Layout = ({ children }) => {
   }, [handleCopy]);
 
   return (
-    <div 
+    <div
       className="min-h-screen no-copy"
-      style={{ 
+      style={{
         backgroundImage: 'linear-gradient(135deg, rgb(226 232 240), rgb(241 245 249), rgb(228 231 235))',
-        backgroundSize: '100% 100%'
+        backgroundSize: '100% 100%',
       }}
     >
       {/* Mobile sidebar backdrop */}
       {sidebarOpen && (
-        <div 
+        <div
           className="fixed inset-0 bg-gray-900/40 backdrop-blur-sm z-20 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
@@ -130,10 +145,10 @@ const Layout = ({ children }) => {
 
       {/* Sidebar - glass effect */}
       <aside data-tour="sidebar" className={clsx(
-        'fixed inset-y-0 left-0 z-30 w-64 bg-gray-900/95 backdrop-blur-xl border-r border-white/10 shadow-xl transform transition-transform duration-300 lg:translate-x-0',
+        'fixed inset-y-0 left-0 z-30 w-64 bg-gray-900/95 backdrop-blur-xl border-r border-white/10 shadow-xl transform transition-transform duration-300 lg:translate-x-0 flex flex-col',
         sidebarOpen ? 'translate-x-0' : '-translate-x-full'
       )}>
-        <div className="flex items-center justify-between h-16 px-6 border-b border-gray-700">
+        <div className="flex-shrink-0 flex items-center justify-between h-16 px-6 border-b border-gray-700">
           <Link to="/" className="flex items-center">
             <img src={logo} alt="Pancom" className="h-8 w-auto" />
           </Link>
@@ -145,7 +160,7 @@ const Layout = ({ children }) => {
           </button>
         </div>
 
-        <nav className="mt-6 px-3">
+        <nav className="flex-1 overflow-y-auto mt-6 px-3 min-h-0">
           {navigation.map((item) => (
             <div key={item.name}>
                 <Link
@@ -158,7 +173,19 @@ const Layout = ({ children }) => {
                     : 'text-gray-300 hover:bg-gray-800 hover:text-white'
                 )}
               >
-                <item.icon className="h-5 w-5 mr-3" />
+                {item.name === 'Notifications' ? (
+                  <span className="relative flex-shrink-0 mr-3">
+                    <Bell className={clsx('h-5 w-5', unreadCount > 0 && 'animate-bell-jingle')} />
+                    {unreadCount > 0 && (
+                      <span
+                        className="absolute -top-0.5 -right-1 w-2.5 h-2.5 rounded-full bg-red-500"
+                        aria-label={`${unreadCount} unread notification${unreadCount !== 1 ? 's' : ''}`}
+                      />
+                    )}
+                  </span>
+                ) : (
+                  <item.icon className="h-5 w-5 mr-3" />
+                )}
                 {item.name}
               </Link>
               {item.children && isItemActive(item) && (
@@ -218,7 +245,21 @@ const Layout = ({ children }) => {
           ))}
         </nav>
 
-        <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-gray-700 space-y-3">
+        <div className="flex-shrink-0 p-4 border-t border-gray-700 space-y-3 bg-gray-900/95">
+          {/* Security - bottom, just above user info, matches main nav style */}
+          <Link
+            to="/security"
+            onClick={() => setSidebarOpen(false)}
+            className={clsx(
+              'flex items-center px-4 py-3 mb-1 rounded-lg transition-colors',
+              location.pathname === '/security'
+                ? 'bg-red-600 text-white'
+                : 'text-gray-300 hover:bg-gray-800 hover:text-white'
+            )}
+          >
+            <Shield className="h-5 w-5 mr-3" />
+            Security
+          </Link>
           {/* Branch Selector for Admins and Meter Users with All Branches Access */}
           {canSwitchBranches && (
             <div data-tour="branch-selector" className="mb-3">
@@ -255,7 +296,7 @@ const Layout = ({ children }) => {
             </div>
             <button
               onClick={logout}
-              className="p-2 text-gray-400 hover:text-red-400 transition-colors"
+              className="p-2 text-gray-400 hover:text-gray-900 transition-colors"
               title="Logout"
             >
               <LogOut className="h-5 w-5" />
@@ -272,13 +313,13 @@ const Layout = ({ children }) => {
             {showBackButton && (
               <button
                 onClick={() => navigate(-1)}
-                className="p-2 -ml-2 rounded-lg text-gray-600 hover:text-red-600 hover:bg-white/30 transition-colors"
+                className="p-2 -ml-2 rounded-lg text-gray-600 hover:text-gray-900 hover:bg-white/30 transition-colors"
                 title="Back"
               >
                 <ArrowLeft className="h-5 w-5" />
               </button>
             )}
-            <button 
+            <button
               className="lg:hidden"
               onClick={() => setSidebarOpen(true)}
             >
@@ -291,8 +332,13 @@ const Layout = ({ children }) => {
             </h2>
           </div>
           <button
-            onClick={() => import('../services/tutorial').then((m) => m.startTutorial(location.pathname, isAdmin))}
-            className="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-600 hover:text-red-600 hover:bg-white/30 rounded-lg transition-colors"
+            onClick={() => {
+              import('../services/tutorial').then((m) => m.startTutorial(location.pathname, isAdmin)).catch((err) => {
+                console.error('Tutorial failed to load:', err);
+                import('react-hot-toast').then(({ default: toast }) => toast.error('Could not load tour'));
+              });
+            }}
+            className="flex items-center gap-2 px-3 py-1.5 text-sm text-gray-600 hover:text-gray-900 hover:bg-white/30 rounded-lg transition-colors"
             title="Take a tour"
           >
             <HelpCircle className="h-5 w-5" />
@@ -305,6 +351,9 @@ const Layout = ({ children }) => {
           {children}
         </main>
       </div>
+
+      {/* 2FA setup prompt (production only, when 2FA not enabled) */}
+      <Setup2FAPrompt />
     </div>
   );
 };

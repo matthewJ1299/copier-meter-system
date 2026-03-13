@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './core/context/AuthContext';
 import ProtectedRoute from './core/components/ProtectedRoute';
+import CapturerRestrict from './core/components/CapturerRestrict';
 import Layout from './core/components/Layout';
 import Login from './modules/auth/pages/Login';
 import HomeDashboard from './modules/dashboard/pages/HomeDashboard';
@@ -13,20 +14,22 @@ import ImportReadings from './modules/meter-readings/pages/ImportReadings';
 import TransactionHistory from './modules/audit/pages/TransactionHistory';
 import ConsumablesSummary from './modules/consumables/pages/ConsumablesSummary';
 import ConsumableMachineDetail from './modules/consumables/pages/ConsumableMachineDetail';
+import MachineReadingsHistory from './pages/MachineReadingsHistory';
 import MachineConfiguration from './modules/machines/pages/MachineConfiguration';
 import PartsPricing from './modules/consumables/pages/PartsPricing';
 import Customers from './modules/customers/pages/Customers';
 import CustomerDetail from './modules/customers/pages/CustomerDetail';
-import ConsumableOrders from './modules/consumables/pages/ConsumableOrders';
 import CopierServiceDashboard from './modules/customers/pages/CopierServiceDashboard';
 import Roles from './modules/users/pages/Roles';
+import Notifications from './pages/Notifications';
+import SecuritySettings from './pages/SecuritySettings';
 
 function App() {
   const { user, loading } = useAuth();
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600"></div>
       </div>
     );
@@ -100,17 +103,11 @@ function App() {
       />
       <Route
         path="/consumables"
-        element={<Navigate to="/consumables/orders" replace />}
+        element={<Navigate to="/consumables/summary" replace />}
       />
       <Route
         path="/consumables/orders"
-        element={
-          <ProtectedRoute requiredPermission="consumables">
-            <Layout>
-              <ConsumableOrders />
-            </Layout>
-          </ProtectedRoute>
-        }
+        element={<Navigate to="/customers" replace />}
       />
       <Route
         path="/consumables/summary"
@@ -129,6 +126,18 @@ function App() {
             <Layout>
               <ConsumableMachineDetail />
             </Layout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/consumables/machines/:machineId/readings"
+        element={
+          <ProtectedRoute>
+            <CapturerRestrict>
+              <Layout>
+                <MachineReadingsHistory />
+              </Layout>
+            </CapturerRestrict>
           </ProtectedRoute>
         }
       />
@@ -222,6 +231,26 @@ function App() {
           <ProtectedRoute requiredPermission="audit">
             <Layout>
               <TransactionHistory />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/notifications"
+        element={
+          <ProtectedRoute adminOnly>
+            <Layout>
+              <Notifications />
+            </Layout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/security"
+        element={
+          <ProtectedRoute>
+            <Layout>
+              <SecuritySettings />
             </Layout>
           </ProtectedRoute>
         }

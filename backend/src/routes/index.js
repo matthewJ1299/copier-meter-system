@@ -9,6 +9,7 @@ import auditRoutes from './audit.routes.js';
 import consumableRoutes from './consumable.routes.js';
 import makeModelRoutes from './makeModel.routes.js';
 import customerRoutes from './customer.routes.js';
+import notificationRoutes from './notification.routes.js';
 
 const router = Router();
 
@@ -37,6 +38,8 @@ router.use('/users', userRoutes);
 
 // Role management (permission matrix)
 router.use('/roles', roleRoutes);
+// Notifications (admin only)
+router.use('/notifications', notificationRoutes);
 
 // Health check
 router.get('/health', (req, res) => {

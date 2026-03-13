@@ -6,7 +6,7 @@ const MODULES_BY_PERMISSION = [
   { permission: 'customers', id: 'copier-service', name: 'Copier Service', description: 'Customers, meter readings, machines and consumables', href: '/copier-service', icon: Printer },
   { permission: 'meters', id: 'meter-readings', name: 'Meter Readings', description: 'Capture and view meter readings', href: '/capture', icon: LayoutDashboard },
   { permission: 'copiers', id: 'machines', name: 'Machines', description: 'Manage machines', href: '/machines', icon: Printer },
-  { permission: 'consumables', id: 'consumables', name: 'Consumables', description: 'Orders and summary', href: '/consumables/orders', icon: Printer },
+  { permission: 'consumables', id: 'consumables', name: 'Consumables', description: 'Orders and summary', href: '/consumables/summary', icon: Printer },
   { permission: 'machine_config', id: 'admin-config', name: 'Machine Configuration', description: 'Makes and models', href: '/admin/machine-configuration', icon: Printer },
   { permission: 'consumables_config', id: 'admin-parts', name: 'Parts and Pricing', description: 'Model parts', href: '/admin/parts-pricing', icon: Printer },
   { permission: 'users', id: 'users', name: 'Users', description: 'Manage users and roles', href: '/users', icon: Printer },

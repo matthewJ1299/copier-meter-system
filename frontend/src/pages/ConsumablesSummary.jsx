@@ -155,7 +155,7 @@ const ConsumablesSummary = () => {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-8 w-8 animate-spin text-red-600" />
+        <Loader2 className="h-8 w-8 animate-spin text-gray-900" />
       </div>
     );
   }
@@ -170,7 +170,7 @@ const ConsumablesSummary = () => {
 
   return (
     <div className="space-y-6">
-      <div className="liquid-glass rounded-xl p-6">
+      <div data-tour="consumables-summary" className="liquid-glass rounded-xl p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">Consumable Summary</h2>
@@ -237,7 +237,7 @@ const ConsumablesSummary = () => {
                     <td className="py-3 px-2">
                       <Link
                         to={`/consumables/machines/${row.machineId}`}
-                        className="font-medium text-red-600 hover:underline"
+                        className="font-medium text-gray-900 hover:underline"
                       >
                         {row.machineSerialNumber}
                       </Link>
@@ -269,7 +269,7 @@ const ConsumablesSummary = () => {
                     <td className="py-3 px-2">
                       <Link
                         to={`/consumables/machines/${row.machineId}`}
-                        className="text-red-600 hover:text-red-700"
+                        className="text-gray-900 hover:text-gray-700"
                       >
                         <ChevronRight className="h-5 w-5" />
                       </Link>
@@ -284,8 +284,8 @@ const ConsumablesSummary = () => {
 
       {/* Import past orders modal */}
       {showImportModal && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="liquid-glass rounded-xl p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4">
+          <div className="popup-panel p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-lg font-semibold">Import past toner orders</h3>
               <button

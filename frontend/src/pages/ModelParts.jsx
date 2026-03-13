@@ -126,7 +126,7 @@ const ModelParts = () => {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="h-8 w-8 animate-spin text-red-600" />
+        <Loader2 className="h-8 w-8 animate-spin text-gray-900" />
       </div>
     );
   }
@@ -188,7 +188,7 @@ const ModelParts = () => {
                   <div className="flex gap-1">
                     <button
                       onClick={() => handleEdit(p)}
-                      className="p-1.5 text-gray-600 hover:text-red-600"
+                      className="p-1.5 text-gray-600 hover:text-gray-900"
                       title="Edit"
                     >
                       <Pencil className="h-4 w-4" />
@@ -199,7 +199,7 @@ const ModelParts = () => {
                           deleteMutation.mutate(p.id);
                         }
                       }}
-                      className="p-1.5 text-gray-600 hover:text-red-600"
+                      className="p-1.5 text-gray-600 hover:text-gray-900"
                       title="Delete"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -216,8 +216,8 @@ const ModelParts = () => {
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
-          <div className="liquid-glass rounded-xl p-6 max-w-md w-full">
+        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4">
+          <div className="popup-panel p-6 max-w-md w-full">
             <h3 className="text-lg font-semibold mb-4">{editing ? 'Edit part' : 'Add part'}</h3>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>

@@ -52,12 +52,43 @@ export class ReadingController {
     const userId = req.user.id;
     const result = await this.readingService.submitReadings(year, month, branch, readings, userId);
     this.auditService.log(userId, 'reading_submit', 'reading', null, { year, month, branch, savedCount: result.savedCount });
+
+    // Notify admins when capturer adds a note to a reading (fire-and-forget, never affect response)
+    try {
+      const readingsWithNotes = readings.filter((r) => r.note && String(r.note).trim().length > 0);
+      if (readingsWithNotes.length > 0 && (req.user.role === 'capturer' || req.user.role === 'meter_user')) {
+        const { services } = await import('../services/index.js');
+        const { repositories } = await import('../repositories/index.js');
+        const machines = await repositories.machine.findByIds(readingsWithNotes.map((r) => r.machineId));
+        const machineMap = new Map((machines || []).map((m) => [m.id, m]));
+        const capturerName = req.user.name || req.user.email || 'A user';
+        for (const r of readingsWithNotes) {
+          const machine = machineMap.get(r.machineId);
+          if (machine) {
+            services.notification.notifyReadingNoteAdded({
+              machineSerialNumber: machine.machineSerialNumber,
+              machineId: r.machineId,
+              year: parseInt(year),
+              month: parseInt(month),
+              branch,
+              note: r.note.trim(),
+              capturerName,
+            }).catch((err) => console.error('Notification error:', err));
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Failed to create notifications (readings still saved):', err);
+    }
+
     res.json(result);
   });
 
   exportReadings = asyncHandler(async (req, res) => {
-    const { year, month, branch: queryBranch } = req.query;
-    
+    const { year, month, branch: queryBranch, format = 'xlsx' } = req.query;
+
+    const exportFormat = String(format).toLowerCase() === 'txt' ? 'txt' : 'xlsx';
+
     // Admins can specify branch or use their branch, or see all if not specified
     // Non-admins use query branch if provided, otherwise their assigned branch, or see all if no branch assigned
     let branch = null;
@@ -69,11 +100,12 @@ export class ReadingController {
     }
 
     const userId = req.user.id;
-    const buffer = await this.readingService.exportReadings(year, month, branch, userId);
-    this.auditService.log(userId, 'reading_export', 'reading', null, { year, month, branch: branch || 'all' });
+    const buffer = await this.readingService.exportReadings(year, month, branch, userId, exportFormat);
+    this.auditService.log(userId, 'reading_export', 'reading', null, { year, month, branch: branch || 'all', format: exportFormat });
 
-    const filename = `meter-readings-${branch || 'all'}-${year}-${String(month).padStart(2, '0')}.xlsx`;
-    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    const ext = exportFormat === 'txt' ? 'txt' : 'xlsx';
+    const filename = `meter-readings-${branch || 'all'}-${year}-${String(month).padStart(2, '0')}.${ext}`;
+    res.setHeader('Content-Type', exportFormat === 'txt' ? 'text/plain; charset=utf-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(buffer);
   });
